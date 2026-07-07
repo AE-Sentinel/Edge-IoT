@@ -16,23 +16,23 @@
 
 | 역할 | 원격 저장소 | 기준 디렉토리 |
 | --- | --- | --- |
-| Frontend | `AWS-PBL-6/Frontend` | `apps/web-dashboard` |
-| Backend | `AWS-PBL-6/Backend` | `backend/application-api`, `infra/application-account` |
-| Edge / IoT | `AWS-PBL-6/Edge-IoT` | `edge/esp32-firmware`, `edge/publisher-simulator`, `infra/iot-account` |
-| ML / AI | `AWS-PBL-6/ML` | `ml/training-pipeline`, `ml/endpoint-runtime`, `ml/prompt-assets`, `infra/ml-account` |
-| Docs / Contracts | `AWS-PBL-6/docs` | `docs`, `packages/contracts` |
+| Frontend | `AWS-PBL-6/Frontend` | `frontend` |
+| Backend | `AWS-PBL-6/Backend` | `backend` |
+| Edge / IoT | `AWS-PBL-6/Edge-IoT` | `edge-iot` |
+| ML / AI | `AWS-PBL-6/ML` | `ml` |
+| Docs / Contracts | `AWS-PBL-6/docs` | `docs` |
 
 ## Workspace Rules
 
 - 기능 구현은 각 분리 repo 기준으로 진행한다.
 - 계약 변경은 먼저 `docs` repo에서 합의한다.
 - 이 workspace 는 로컬 meta repo 로 유지하며 `origin` 은 연결하지 않는다.
-- split export 절차는 `scripts/dev/export_split_repo.sh` 와 `docs/repository-split-strategy.md` 를 따른다.
+- split export 절차는 `scripts/dev/export_split_repo.sh` 와 `docs/docs/repository-split-strategy.md` 를 따른다.
 
 ## Key Documents
 
-- `docs/ae_sentinel_recommended_architecture.md`
-- `docs/aws-system-repository-and-interface-contract.md`
-- `docs/repository-split-strategy.md`
-- `docs/contracts-change-process.md`
-- `packages/contracts/README.md`
+- `docs/docs/ae_sentinel_recommended_architecture.md`
+- `docs/docs/aws-system-repository-and-interface-contract.md`
+- `docs/docs/repository-split-strategy.md`
+- `docs/docs/contracts-change-process.md`
+- `docs/packages/contracts/README.md`
