@@ -7,7 +7,7 @@
 
 ## 1. 결정 사항
 
-- 시스템 통합의 중심은 `Account A - Application Account`로 둔다.
+- 시스템 통합의 중심은 `Application Backend`로 둔다. (IoT · 백엔드 · ML은 **단일 팀 계정**을 공유하며, 이 구분은 계정 경계가 아니라 동일 계정 내 도메인 경계다.)
 - 프론트엔드, 백엔드, 엣지, ML은 분리 개발하되 `docs/packages/contracts`를 단일 계약 소스로 사용한다.
 - 실시간 경로에는 `feature event`만 올리고, 원시 파형(raw waveform)은 `S3` 적재 경로로 분리한다.
 - `SageMaker Endpoint`는 반드시 `Orchestrator Lambda`만 호출한다.
@@ -109,9 +109,9 @@ IoT -> Backend, Backend 내부 이벤트, WebSocket 메시지는 공통 envelope
 
 ### 6.1. 전달 방식
 
-- `AWS IoT Rule`이 `Account A`의 `Ingestion Lambda`를 cross-account invoke 한다.
+- `AWS IoT Rule`이 `Ingestion Lambda`를 동일 계정 invoke 한다 (Lambda Permission).
 - 실시간 경로에는 `features` 중심 payload만 전달한다.
-- 원시 센서 버퍼는 필요 시 `Account B S3`에 보관하고, payload에는 `rawObjectKey`만 남긴다.
+- 원시 센서 버퍼는 필요 시 `IoT 도메인 S3`에 보관하고, payload에는 `rawObjectKey`만 남긴다.
 
 ### 6.2. Payload 스키마
 
