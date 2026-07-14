@@ -27,12 +27,13 @@
 - 기능 구현은 각 분리 repo 기준으로 진행한다.
 - 계약 변경은 먼저 `docs` repo에서 합의한다.
 - 이 workspace 는 로컬 meta repo 로 유지하며 `origin` 은 연결하지 않는다.
-- split export 절차는 `scripts/dev/export_split_repo.sh` 와 `docs/docs/repository-split-strategy.md` 를 따른다.
+- split export 절차는 `scripts/dev/export_split_repo.sh` 와 `docs/docs/contracts/repository-split-strategy.md` 를 따른다.
 
 ## Key Documents
 
-- `docs/docs/ae_sentinel_recommended_architecture.md`
-- `docs/docs/aws-system-repository-and-interface-contract.md`
-- `docs/docs/repository-split-strategy.md`
-- `docs/docs/contracts-change-process.md`
+- `docs/docs/architecture/ae_sentinel_recommended_architecture.md`
+- `docs/docs/contracts/team-collaboration-interfaces.md`
+- `docs/docs/contracts/aws-system-repository-and-interface-contract.md`
+- `docs/docs/contracts/repository-split-strategy.md`
+- `docs/docs/contracts/contracts-change-process.md`
 - `docs/packages/contracts/README.md`

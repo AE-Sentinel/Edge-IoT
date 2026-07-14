@@ -5,7 +5,7 @@ AE-Sentinel의 **Application(백엔드) 도메인** 서버리스 백엔드다. I
 IoT에서 올라온 AE feature event를 검증하고, ML 추론을 오케스트레이션하며, 위험
 판정 시 스냅백 위험구역 계산 · 알림 · 실시간 전파까지 담당한다.
 
-계약 기준 문서는 `docs/docs/aws-system-repository-and-interface-contract.md` 와
+계약 기준 문서는 `docs/docs/contracts/team-collaboration-interfaces.md` 와
 `docs/packages/contracts/` 이다.
 
 ## 실시간 파이프라인
@@ -14,12 +14,13 @@ IoT에서 올라온 AE feature event를 검증하고, ML 추론을 오케스트�
 IoT ─▶ ingest ─▶ validate(v2) ─▶ 윈도 조립(직전 W개) ─▶ 추론(로컬 XGBoost | SageMaker)
                                     │                     └─ 3개 미만 → warming-up(NORMAL)
                                     └─ 시간축 정책 ─┬─ NORMAL/CAUTION ─▶ 상태 저장 + WS push
-                                                    └─ DANGER ─▶ snapback(물리) ─▶ alert(SNS) ─▶ WS push
+                                                    ├─ CAUTION/DANGER ─▶ Agent ─▶ SNS 이메일/SMS + WS
+                                                    └─ DANGER ─▶ snapback(물리)
 ```
 
 - 검증 성공 이벤트만 내부로 전달하고, `eventId` 기준으로 idempotency를 보장한다.
 - 모델은 개별 이벤트가 아니라 **최근 W개 이벤트 윈도**를 분류한다(warming-up 단락 포함).
-- `DANGER`일 때만 물리 엔진이 반경 · 폴리곤을 계산하고 SNS 경보를 발송한다.
+- `DANGER`일 때만 물리 엔진이 반경·폴리곤을 계산한다. Agent 안내와 알림은 `CAUTION/DANGER`에 발송한다.
 - Bedrock은 좌표를 계산하지 않고 경보 문장만 생성한다(미설정 시 템플릿 문장).
 
 ## 디렉토리
@@ -51,7 +52,7 @@ tests/
 
 ## REST API (`/v1`)
 
-전체 엔드포인트(lines · events · alerts · vessels+접안/출항 · bollards+센서 온보딩 ·
+전체 엔드포인트(lines+센서 온보딩 · events · alerts · vessels+접안/출항 · bollards ·
 dashboard)와 요청/응답 스키마·에러 코드는 **[레포 루트 README](../README.md)** 의
 REST API 레퍼런스를 참조한다. 스웨거 UI는 배포 후 `GET /docs`.
 응답은 계약의 표준 envelope를 따른다: `{ requestId, timestamp, data, error }`.
@@ -71,7 +72,7 @@ python3 scripts/local_demo.py
 
 ```bash
 cd backend/application-api
-LOCAL_ML_MODEL_PATH=../../ml/training-pipeline/artifacts/port-latest/model_artifact.json \
+LOCAL_ML_MODEL_PATH=../../ml/training-pipeline/artifacts/line-eye-latest/model_artifact.json \
 python3 scripts/local_demo.py
 ```
 
@@ -79,7 +80,7 @@ python3 scripts/local_demo.py
 
 ```bash
 PYTHONPATH=<repo>/.vendor_ml \
-python3 scripts/replay_session.py --src ~/Downloads/port_bollard_ae_dataset.csv
+python3 scripts/replay_session.py --src /tmp/port_mooring_eye_ae_dataset.csv
 ```
 
 > 레거시 proxy 아티팩트(`artifacts/latest/`, hybrid)는 `LOCAL_ML_MODEL_VARIANT`

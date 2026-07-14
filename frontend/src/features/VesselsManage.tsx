@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import { VesselForm } from "../components/VesselForm";
 import { LineForm } from "../components/LineForm";
-import { effectiveRisk } from "../twin/palette";
+import { effectiveRisk, isLineMonitoringActive } from "../twin/palette";
 import type { LineStatus, LiveData, RiskLevel, Vessel, VesselStatus } from "../lib/types";
 
 const STATUS_LABEL: Record<VesselStatus, string> = {
@@ -16,9 +16,8 @@ const RISK_LABEL: Record<RiskLevel, string> = { NORMAL: "정상", CAUTION: "주�
 
 type LineModal = { existing?: LineStatus; presetVesselId?: string } | null;
 
-/** Vessel management — the single place to manage vessels AND their mooring
- *  lines (add/edit/delete/map). Each vessel expands to its lines; a trailing
- *  section covers unmoored (vessel-less) bollard sensors. */
+/** Vessel management — manage vessels and their individually instrumented
+ * mooring lines (add/edit/delete/map). */
 export function VesselsManage() {
   const { lines, reload } = useOutletContext<LiveData>();
   const [vessels, setVessels] = useState<Vessel[]>([]);
@@ -118,17 +117,21 @@ export function VesselsManage() {
     v.lat != null && v.lon != null ? `${v.lat.toFixed(3)}, ${v.lon.toFixed(3)}` : "–";
 
   const lineRow = (l: LineStatus) => {
+    const monitoringActive = isLineMonitoringActive(l);
     const risk = effectiveRisk(l);
-    const score = l.vesselId ? l.riskScore : 0;
+    const score = monitoringActive ? l.riskScore : null;
     return (
       <div className="vessel-line-row" key={l.lineId}>
         <strong className="vlr-id">{l.lineId}</strong>
-        <span className="vlr-bollard muted">볼라드 · {l.bollardId ?? "미지정"}</span>
-        <span className={`badge badge--${risk}`}>
-          <span className={`dot dot--${risk}`} />
-          {RISK_LABEL[risk]}
+        <span className="vlr-bollard muted">
+          {l.sensorMode === "DEVICE" ? `센서 · ${l.sensorId}` : l.sensorMode === "VIRTUAL" ? "센서 · 시연용" : "센서 · 미연동"}
+          {` / 볼라드 · ${l.bollardId ?? "미지정"}`}
         </span>
-        <span className="rail-score">{score.toFixed(2)}</span>
+        <span className={`badge ${monitoringActive ? `badge--${risk}` : "badge--OFFLINE"}`}>
+          <span className={`dot ${monitoringActive ? `dot--${risk}` : "dot--OFFLINE"}`} />
+          {monitoringActive ? RISK_LABEL[risk] : "관제 대기"}
+        </span>
+        <span className="rail-score">{score == null ? "—" : score.toFixed(2)}</span>
         <span className="vlr-actions">
           <button className="btn-sm" onClick={() => setLineModal({ existing: l })}>
             수정
@@ -145,12 +148,20 @@ export function VesselsManage() {
     <div className="page">
       <div className="page-head">
         <h2>선박 · 계류삭 관리</h2>
-        <button className="btn btn-accent btn-icon" onClick={() => setCreating(true)}>
+        <button
+          className="btn btn-accent btn-icon"
+          onClick={() => setCreating(true)}
+          data-guide="vessel-add"
+        >
           <Plus size={16} /> 선박 추가
         </button>
       </div>
-      <p className="muted" style={{ marginTop: -8, marginBottom: 16 }}>
-        선박을 펼치면 그 선박의 계류삭(홋줄)을 추가·수정·삭제·볼라드 매핑할 수 있습니다.
+      <p
+        className="muted"
+        style={{ marginTop: -8, marginBottom: 16 }}
+        data-guide="line-management"
+      >
+        선박을 펼치면 계류삭을 추가하고, 각 연결 고리의 피에조 센서와 안벽 볼라드를 지정할 수 있습니다.
       </p>
 
       {error && <div className="banner-danger">{error}</div>}

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1.0.0",
+  "type": "response.guidance.generated",
+  "traceId": "trc-20260714-0005",
+  "eventId": "evt-20260714-0005",
+  "generatedAt": "2026-07-14T09:00:01.480Z",
+  "lineId": "mooring-05",
+  "vesselId": "vessel-02",
+  "siteId": "yard-a",
+  "riskLevel": "DANGER",
+  "riskScore": 0.9215,
+  "source": "KB",
+  "alertDispatched": false,
+  "guidance": {
+    "riskLevel": "DANGER",
+    "headline": "5번 계류삭 위험. 데드존 통제·작업 중단·인원 이탈 확인",
+    "situation": "피에조 센서에서 구조 진동수 30.8 Hz가 수신되었고, 현재 보정식의 파생 loadRatio는 0.9215입니다. Backend가 확정한 DANGER 판정에 따라 즉시 안전조치가 필요합니다.",
+    "immediateActions": [
+      "스냅백 위험구역 내 인원 이탈 완료 확인",
+      "해당 선석 작업 즉시 중단",
+      "위험구역 접근 통제"
+    ],
+    "followupActions": [
+      "선박 측에 계류 재조정 요청",
+      "인접 라인 연쇄 파단 가능성 점검",
+      "비상 보고 체계 가동"
+    ],
+    "citations": [
+      "s3://ae-sentinel-kb-<account>/approved/general/MSC.1-Circ.1619.pdf",
+      "s3://ae-sentinel-kb-<account>/approved/general/MGN-592-Amendment-2.pdf"
+    ],
+    "confidence": "HIGH"
+  }
+}

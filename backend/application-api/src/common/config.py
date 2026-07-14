@@ -51,6 +51,10 @@ ALERTS_TABLE = _get("ALERTS_TABLE")
 CONNECTIONS_TABLE = _get("CONNECTIONS_TABLE")
 VESSELS_TABLE = _get("VESSELS_TABLE")
 BOLLARDS_TABLE = _get("BOLLARDS_TABLE")
+SMS_RECIPIENTS_TABLE = _get("SMS_RECIPIENTS_TABLE")
+
+# --- IoT device registry (administrator sensor picker) ----------------------
+IOT_SENSOR_DISCOVERY_ENABLED = _get("IOT_SENSOR_DISCOVERY_ENABLED", "false").lower()
 
 # --- ML inference (same team account; AssumeRole only if endpoint is elsewhere)
 SAGEMAKER_ENDPOINT = _get("SAGEMAKER_ENDPOINT")
@@ -63,6 +67,7 @@ WEBSOCKET_ENDPOINT = _get("WEBSOCKET_ENDPOINT")  # https://xxxx.execute-api.../s
 
 # --- GenAI (Bedrock) ---------------------------------------------------------
 BEDROCK_MODEL_ID = _get("BEDROCK_MODEL_ID")
+RESPONSE_GUIDANCE_FUNCTION_NAME = _get("RESPONSE_GUIDANCE_FUNCTION_NAME")
 
 AWS_REGION = _get("AWS_REGION") or _get("AWS_DEFAULT_REGION") or "ap-northeast-2"
 
@@ -88,5 +93,13 @@ def use_bedrock() -> bool:
     return bool(BEDROCK_MODEL_ID)
 
 
+def use_response_guidance() -> bool:
+    return bool(RESPONSE_GUIDANCE_FUNCTION_NAME)
+
+
 def use_websocket() -> bool:
     return bool(WEBSOCKET_ENDPOINT and CONNECTIONS_TABLE)
+
+
+def iot_sensor_discovery_enabled() -> bool:
+    return IOT_SENSOR_DISCOVERY_ENABLED in ("1", "true", "yes", "on")

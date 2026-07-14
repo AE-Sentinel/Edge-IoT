@@ -6,3 +6,5 @@ __pycache__/
 *.py[cod]
 # CatBoost per-run training logs (auto-generated each run)
 catboost_info/
+# SAM build output
+.aws-sam/

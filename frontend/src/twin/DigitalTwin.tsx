@@ -6,19 +6,21 @@ import { BollardDetail } from "../components/BollardDetail";
 import { BollardForm } from "../components/BollardForm";
 import { EventDetail } from "../features/EventDetail";
 import { LineDetail } from "../features/LineDetail";
+import { LineForm } from "../components/LineForm";
 import { PortScene, type FocusHandle } from "./PortScene";
 import { Hud } from "./Hud";
 import { approachState, computeTwinLayout, BOLLARD_Z, QUAY_TOP } from "./layout";
 
 /** Full-page Busan-port digital twin: 3D live scene + translucent control HUD. */
 export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boolean }) {
-  const { lines, vessels, bollards, loaded, error, reload } = live;
+  const { lines, vessels, bollards, loaded, error, reload, liveReadings } = live;
   const [selectedVesselId, setSelectedVesselId] = useState<string | null>(null);
   const [detailVesselId, setDetailVesselId] = useState<string | null>(null);
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
   const [selectedBollardId, setSelectedBollardId] = useState<string | null>(null);
   const [editingBollard, setEditingBollard] = useState<Bollard | null>(null);
   const [creatingBollard, setCreatingBollard] = useState(false);
+  const [lineModal, setLineModal] = useState<{ presetBollardId?: string; lockBollard?: boolean } | null>(null);
   const [eventId, setEventId] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [focus, setFocus] = useState<FocusHandle | null>(null);
@@ -167,6 +169,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
       <Hud
         vessels={vessels}
         lines={lines}
+        liveReadings={liveReadings}
         layout={layout}
         selectedVesselId={selectedVesselId}
         nowSec={nowSec}
@@ -196,6 +199,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
       {selectedLine && (
         <LineDetail
           line={selectedLine}
+          liveReading={liveReadings[selectedLine.lineId] ?? null}
           vesselName={vessels.find((v) => v.vesselId === selectedLine.vesselId)?.name ?? null}
           bollardLabel={layout.bollardByLine[selectedLine.lineId] ?? selectedLine.bollardId}
           onClose={() => setSelectedLineId(null)}
@@ -203,6 +207,8 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
             setSelectedLineId(null);
             setEventId(id);
           }}
+          readOnly={demo}
+          onChanged={reload}
         />
       )}
 
@@ -219,6 +225,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
             setSelectedBollardId(null);
             openLine(l);
           }}
+          onCreateLine={(b) => setLineModal({ presetBollardId: b.bollardId, lockBollard: true })}
         />
       )}
       {editingBollard && (
@@ -236,6 +243,17 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
           onClose={() => setCreatingBollard(false)}
           onSaved={() => {
             setCreatingBollard(false);
+            reload();
+          }}
+        />
+      )}
+      {lineModal && (
+        <LineForm
+          presetBollardId={lineModal.presetBollardId}
+          lockBollard={lineModal.lockBollard}
+          onClose={() => setLineModal(null)}
+          onSaved={() => {
+            setLineModal(null);
             reload();
           }}
         />

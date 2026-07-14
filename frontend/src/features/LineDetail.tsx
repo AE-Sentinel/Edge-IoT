@@ -1,7 +1,10 @@
-import { Suspense, lazy, useEffect, useState } from "react";
-import type { EventRecord, LineStatus, RiskLevel } from "../lib/types";
-import { effectiveRisk } from "../twin/palette";
+import { useEffect, useState } from "react";
+import { RadioTower } from "lucide-react";
+import type { EventRecord, LineStatus, LiveSensorReading, RiskLevel } from "../lib/types";
+import { effectiveRisk, isLineMonitoringActive } from "../twin/palette";
 import { api } from "../lib/api";
+import { piezoBand, piezoGuideBands } from "../lib/piezo";
+import { PiezoSensorPicker } from "../components/PiezoSensorPicker";
 import {
   fromEvent,
   syntheticReading,
@@ -9,8 +12,7 @@ import {
   SIGNAL_RISK,
   type AeReading,
 } from "../lib/acoustic";
-
-const RopeScene = lazy(() => import("./RopeScene"));
+import RopeScene from "./RopeScene";
 
 const RISK_LABEL: Record<RiskLevel, string> = { NORMAL: "정상", CAUTION: "주의", DANGER: "위험" };
 
@@ -19,22 +21,34 @@ const RISK_LABEL: Record<RiskLevel, string> = { NORMAL: "정상", CAUTION: "주�
  *  (fetched); demo/backendless lines fall back to a synthetic reading. */
 export function LineDetail({
   line,
+  liveReading,
   vesselName,
   bollardLabel,
   onClose,
   onOpenEvent,
+  onChanged,
+  readOnly = false,
 }: {
   line: LineStatus;
+  liveReading?: LiveSensorReading | null;
   vesselName?: string | null;
   bollardLabel?: string | null;
   onClose: () => void;
   onOpenEvent?: (eventId: string) => void;
+  onChanged?: () => void;
+  readOnly?: boolean;
 }) {
+  const monitoringActive = isLineMonitoringActive(line);
   const risk = effectiveRisk(line);
-  const score = line.vesselId ? line.riskScore : 0;
+  const score = monitoringActive ? line.riskScore : 0;
+  const physicalDeviceOffline = line.sensorMode === "DEVICE" && !line.deviceOnline;
 
   // Real ML event features when the moored line has one; else synthetic.
   const [event, setEvent] = useState<EventRecord | null>(null);
+  const [binding, setBinding] = useState(false);
+  const [selectedSensorId, setSelectedSensorId] = useState("");
+  const [bindingBusy, setBindingBusy] = useState(false);
+  const [bindingError, setBindingError] = useState<string | null>(null);
   useEffect(() => {
     setEvent(null);
     if (!line.vesselId || !line.lastEventId) return;
@@ -45,12 +59,60 @@ export function LineDetail({
     };
   }, [line.lineId, line.vesselId, line.lastEventId]);
 
-  const ae: AeReading | null = !line.vesselId
+  const ae: AeReading | null = !line.vesselId || line.sensorMode === "PENDING" || physicalDeviceOffline
     ? null
     : event
       ? fromEvent(event)
-      : syntheticReading(line);
+      : line.sensorMode === "VIRTUAL"
+        ? syntheticReading(line)
+        : null;
+  // Heartbeats advance line.updatedAt without carrying a measurement. Compare
+  // device measurement clocks instead, otherwise a heartbeat received during
+  // slow inference makes the real value disappear from this detail panel.
+  const readingIsCurrent = liveReading
+    && (
+      !line.lastMeasurementAt
+      || Date.parse(liveReading.occurredAt) >= Date.parse(line.lastMeasurementAt)
+    );
+  const currentLiveReading = !physicalDeviceOffline && readingIsCurrent ? liveReading : null;
+  const liveReadingFresh = currentLiveReading
+    ? Date.now() - Date.parse(currentLiveReading.receivedAt) <= 15_000
+    : false;
   const sigRisk = ae ? SIGNAL_RISK[ae.signalType] ?? "NORMAL" : "NORMAL";
+  const measuredFreq = physicalDeviceOffline
+    ? 0
+    : line.sensorMode === "DEVICE"
+      ? currentLiveReading?.freqHz ?? null
+      : currentLiveReading?.freqHz
+        ?? (ae?.sensorKind === "piezo" ? ae.structuralFreqHz ?? null : null);
+  const measuredLoadRatio = physicalDeviceOffline
+    ? 0
+    : line.sensorMode === "DEVICE"
+      ? currentLiveReading?.loadRatio ?? null
+      : currentLiveReading?.loadRatio
+        ?? (ae?.sensorKind === "piezo" ? ae.loadRatio ?? null : null);
+  const piezoGuide = measuredFreq != null ? piezoGuideBands() : null;
+  const piezoRisk = measuredFreq != null ? piezoBand(measuredFreq) : "NORMAL";
+
+  const bindDevice = async () => {
+    const sensorId = selectedSensorId.trim();
+    if (!sensorId) {
+      setBindingError("AWS IoT 목록에서 이 계류삭에 부착할 센서를 선택하세요.");
+      return;
+    }
+    setBindingBusy(true);
+    setBindingError(null);
+    try {
+      await api.provisionLine(line.lineId, { sensorMode: "DEVICE", sensorId });
+      setBinding(false);
+      setSelectedSensorId("");
+      onChanged?.();
+    } catch (e) {
+      setBindingError(e instanceof Error ? e.message : "센서 연동 실패");
+    } finally {
+      setBindingBusy(false);
+    }
+  };
 
   return (
     <>
@@ -59,9 +121,11 @@ export function LineDetail({
         <div className="slideover-head">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <strong>{line.lineId}</strong>
-            <span className={`badge badge--${risk}`}>
-              <span className={`dot dot--${risk}`} />
-              {RISK_LABEL[risk]} · {score.toFixed(2)}
+            <span className={`badge ${monitoringActive ? `badge--${risk}` : "badge--OFFLINE"}`}>
+              <span className={`dot ${monitoringActive ? `dot--${risk}` : "dot--OFFLINE"}`} />
+              {monitoringActive
+                ? `${RISK_LABEL[risk]} · ${score.toFixed(2)}`
+                : `관제 대기 · 마지막 ${RISK_LABEL[line.riskLevel]} ${line.riskScore.toFixed(2)}`}
             </span>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="닫기">
@@ -69,17 +133,56 @@ export function LineDetail({
           </button>
         </div>
         <div className="slideover-body">
+          {bindingError && <div className="alert-msg">{bindingError}</div>}
+          <div className={`sensor-card sensor-card--${line.sensorMode}`} data-guide="line-sensor-binding">
+            <div className="sensor-card-head">
+              <RadioTower size={15} />
+              <b>
+                {line.sensorMode === "DEVICE" && "계류삭 전용 피에조 센서"}
+                {line.sensorMode === "VIRTUAL" && "계류삭 시연 센서"}
+                {line.sensorMode === "PENDING" && "계류삭 센서 미연동"}
+              </b>
+              <span className="sensor-card-meta">
+                {line.sensorMode === "DEVICE" && `${line.sensorId ?? "–"} · ${line.deviceOnline ? "온라인" : "오프라인"}`}
+                {line.sensorMode === "DEVICE" && line.lastSeenAt
+                  ? ` · 최근 감지 ${new Date(line.lastSeenAt).toLocaleString("ko-KR")}`
+                  : ""}
+                {line.sensorBoundAt ? ` · ${line.sensorBoundAt.slice(0, 10)}` : ""}
+              </span>
+            </div>
+            <p className="sensor-card-desc">
+              센서는 볼라드가 아니라 선박 측 계류삭 연결 고리(아이·스플라이스 인근)에 부착하며,
+              한 센서는 한 계류삭만 측정합니다.
+            </p>
+            {line.sensorMode !== "DEVICE" && !readOnly && (
+              binding ? (
+                <div style={{ marginTop: 10 }}>
+                  <PiezoSensorPicker
+                    selectedSensorId={selectedSensorId}
+                    onSelect={setSelectedSensorId}
+                    disabled={bindingBusy}
+                    currentLineId={line.lineId}
+                  />
+                  <div className="piezo-picker-actions">
+                    <button className="btn btn-accent" disabled={bindingBusy || !selectedSensorId} onClick={bindDevice}>
+                      선택 센서 적용
+                    </button>
+                    <button className="btn btn-ghost" disabled={bindingBusy} onClick={() => setBinding(false)}>
+                      취소
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button className="btn btn-accent btn-block" disabled={bindingBusy} onClick={() => setBinding(true)}>
+                  피에조 센서 목록에서 선택
+                </button>
+              )
+            )}
+          </div>
+
           <div className="rope-canvas">
             <span className="rope-tag">three.js · 실시간 홋줄 상태</span>
-            <Suspense
-              fallback={
-                <div className="center" style={{ height: "100%" }}>
-                  <div className="spin" />
-                </div>
-              }
-            >
-              <RopeScene risk={risk} />
-            </Suspense>
+            <RopeScene risk={monitoringActive ? risk : "NORMAL"} />
           </div>
 
           <div className="kv">
@@ -97,40 +200,90 @@ export function LineDetail({
             </div>
             <div>
               <span>센서</span>
-              <b>{line.deviceOnline ? "온라인" : "오프라인"}</b>
+              <b>
+                {line.sensorMode === "PENDING"
+                  ? "미연동"
+                  : line.sensorMode === "VIRTUAL"
+                    ? "시연용"
+                    : line.deviceOnline ? "온라인" : "오프라인"}
+              </b>
+            </div>
+            <div>
+              <span>마지막 센서 감지</span>
+              <b>{line.lastSeenAt ? new Date(line.lastSeenAt).toLocaleString("ko-KR") : "감지 이력 없음"}</b>
             </div>
           </div>
 
-          {ae?.sensorKind === "piezo" && (
+          {measuredFreq != null && (
             <div>
               <div className="section-label">압전(피에조) 센서 · 구조 진동</div>
-              <div className="card" style={{ padding: 14, display: "flex", alignItems: "center", gap: 16 }}>
+              <div
+                key={currentLiveReading?.eventId ?? (physicalDeviceOffline ? "offline-default" : "snapshot")}
+                className={`card piezo-live-card ${liveReadingFresh ? "is-fresh" : ""}`}
+                style={{ padding: 14, display: "flex", alignItems: "center", gap: 16 }}
+                aria-live="polite"
+              >
                 <div style={{ minWidth: 96 }}>
                   <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.1 }}>
-                    {ae.structuralFreqHz}
+                    {measuredFreq.toFixed(1)}
                     <span style={{ fontSize: 13, fontWeight: 500 }}> Hz</span>
                   </div>
-                  <div className="muted" style={{ fontSize: 11 }}>측정 진동수</div>
+                  <div className="muted" style={{ fontSize: 11 }}>
+                    {physicalDeviceOffline
+                      ? "기본값 · 센서 수신 대기"
+                      : liveReadingFresh
+                        ? "측정 진동수 · 실시간 수신"
+                        : currentLiveReading
+                          ? "마지막 측정 진동수"
+                          : "측정 진동수"}
+                  </div>
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 5 }}>
                     <span className="muted">추정 장력</span>
-                    <b>{Math.round((ae.loadRatio ?? 0) * 100)}% MBL</b>
+                    <b>{Math.round((measuredLoadRatio ?? 0) * 100)}% MBL</b>
                   </div>
                   <div style={{ height: 8, background: "var(--wire)", borderRadius: 4, overflow: "hidden" }}>
                     <div
                       style={{
-                        width: `${Math.round((ae.loadRatio ?? 0) * 100)}%`,
+                        width: `${Math.round((measuredLoadRatio ?? 0) * 100)}%`,
                         height: "100%",
-                        background: `var(--${sigRisk.toLowerCase()})`,
+                        background: `var(--${piezoRisk.toLowerCase()})`,
                       }}
                     />
                   </div>
                 </div>
               </div>
               <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-                압전 센서는 진동수만 계측합니다. 아래 음향(AE) 특징량은 taut-cable 관계(T ∝ f²)로 추정한 값입니다.
+                {physicalDeviceOffline
+                  ? "센서가 오프라인이므로 현재값을 기본값 0 Hz로 표시합니다. 마지막 이력은 정밀 분석에서 확인할 수 있습니다."
+                  : "압전 센서는 진동수만 계측합니다. 아래 음향(AE) 특징량은 taut-cable 관계(T ∝ f²)로 추정한 값입니다."}
+                {currentLiveReading && (
+                  <> · 센서 시각 {new Date(currentLiveReading.occurredAt).toLocaleString("ko-KR")}</>
+                )}
               </div>
+              {piezoGuide && (
+                <div className="piezo-threshold-grid">
+                  <div className={`piezo-threshold piezo-threshold--NORMAL ${piezoRisk === "NORMAL" ? "is-active" : ""}`}>
+                    <span>정상</span>
+                    <b>&lt; {piezoGuide.cautionStartHz} Hz</b>
+                  </div>
+                  <div className={`piezo-threshold piezo-threshold--CAUTION ${piezoRisk === "CAUTION" ? "is-active" : ""}`}>
+                    <span>주의</span>
+                    <b>{piezoGuide.cautionStartHz}–{piezoGuide.dangerStartHz} Hz</b>
+                  </div>
+                  <div className={`piezo-threshold piezo-threshold--DANGER ${piezoRisk === "DANGER" ? "is-active" : ""}`}>
+                    <span>위험</span>
+                    <b>&ge; {piezoGuide.dangerStartHz} Hz</b>
+                  </div>
+                </div>
+              )}
+              {piezoGuide && (
+                <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+                  현재 가이드 기준은 slack {piezoGuide.slackHz} Hz, critical {piezoGuide.criticalHz} Hz 입니다.
+                  실제 이벤트 판정은 이 진동수 기준에 더해 ML 추론과 5개 이벤트 시간 정책을 함께 반영합니다.
+                </div>
+              )}
             </div>
           )}
 
@@ -173,6 +326,18 @@ export function LineDetail({
           {!line.vesselId && (
             <div className="alert-msg" style={{ background: "var(--wire)", color: "var(--graphite)", borderColor: "var(--line)" }}>
               미계선 상태(접안 선박 없음) — 위험도는 항상 정상입니다.
+            </div>
+          )}
+
+          {line.vesselId && line.sensorMode === "PENDING" && (
+            <div className="alert-msg">
+              이 계류삭에는 센서가 연결되지 않아 측정·위험 판정을 시작할 수 없습니다.
+            </div>
+          )}
+
+          {line.vesselId && line.sensorMode === "DEVICE" && !line.deviceOnline && (
+            <div className="alert-msg" style={{ background: "var(--wire)", color: "var(--graphite)", borderColor: "var(--line)" }}>
+              실센서 연결 또는 다음 측정값을 기다리고 있습니다. 현재값은 기본값 0 Hz이며 목업 수치는 표시하지 않습니다.
             </div>
           )}
 
