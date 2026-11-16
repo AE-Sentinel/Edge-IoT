@@ -7,7 +7,7 @@ from awscrt import mqtt
 from awsiot import mqtt_connection_builder
 
 
-AWS_IOT_ENDPOINT = "a1ufy9lg12m67z-ats.iot.ap-northeast-2.amazonaws.com"
+AWS_IOT_ENDPOINT = "a1jo5mo5y43cwq-ats.iot.ap-northeast-2.amazonaws.com"
 CLIENT_ID = "factorypulse_gateway_01"
 
 PATH_TO_CERT = "certs/device.pem.crt"
