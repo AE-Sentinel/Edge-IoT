@@ -29,6 +29,7 @@
 - `sam deploy`에는 `AlertEmail` 파라미터를 반드시 함께 전달하십시오. 누락하면 파라미터가 기본값(`""`)으로 바뀌어 SNS 이메일 구독이 삭제됩니다. 주소는 개인정보이므로 `samconfig.toml`에 기록하지 말고 명령줄로 전달하십시오.
 - 이전 계정 `727847798739`에는 SageMaker endpoint, Bedrock KB, S3 Vectors, Amplify, Cognito, CloudFormation 스택 `ae-sentinel-app`이 남아 있습니다. 삭제는 사용자 결정 전까지 실행하지 마십시오.
 - 복원 백업 폴더 `/Users/mac/Desktop/Coding/_aipbl-restore-backup-20261116/`에는 운영 데이터와 IoT 개인키가 있습니다. 저장소에 복사하거나 커밋하지 마십시오.
+- 회원가입 허용 이메일은 SSM 파라미터 `/ae-sentinel/signup-allowed-emails`에서만 관리하십시오. 이메일을 git에 기록하지 마십시오.
 - `ml/infra/ml-account/*-job.json`은 2026-07-13 학습 기록이라 이전 계정 ID를 포함합니다. 재학습에 사용하기 전에 계정 ID와 S3 경로를 새 계정 값으로 바꾸십시오.
 
 ## 질문 규칙
