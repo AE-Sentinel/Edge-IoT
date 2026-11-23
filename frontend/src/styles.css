@@ -971,6 +971,7 @@ button, input, select, textarea { font-family: inherit; }
 .pc-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--hairline); }
 .pc-list li:first-child { border-top: 0; }
 .pc-list b { font-size: 16px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.pc-register { align-self: flex-start; margin-top: 6px; }
 .pc-meta { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ── AI 대응 가이드 대화 (AssistantChat, 메신저형) ───────────────────────── */
@@ -1046,6 +1047,33 @@ button, input, select, textarea { font-family: inherit; }
 .twin-wind .badge { font-style: normal; margin-left: 2px; }
 .twin-tag--real { border-style: dashed; }
 .twin-tag-flag { color: var(--caution) !important; font-weight: 700; }
+/* 실데이터 선박 접안 등록 카드(트윈 위, 비모달: 등록 중에도 장면의 볼라드를 고를 수 있음) */
+.twin-reg {
+  position: absolute; top: 12px; left: 12px; z-index: 12; width: min(400px, calc(100% - 24px)); max-height: calc(100% - 24px);
+  overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px;
+  border-radius: var(--r-md); background: var(--tw-glass); border: 1px solid var(--tw-hair); color: var(--tw-ink);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--shadow);
+}
+.twin-reg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.twin-reg-head b { display: block; font-size: 17px; }
+.twin-reg-head span { font-size: 14px; color: var(--tw-ink-2); }
+.twin-reg-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; font-size: 14px; }
+.twin-reg-kv dt { color: var(--tw-ink-2); }
+.twin-reg-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.twin-reg-kv .badge { font-style: normal; margin-left: 6px; }
+.twin-reg-note { margin: 0; font-size: 14px; color: var(--tw-ink-2); line-height: 1.5; }
+.twin-reg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.twin-reg-pick { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; }
+.twin-reg-pick legend { font-size: 14px; font-weight: 600; color: var(--tw-ink-2); margin-bottom: 4px; }
+.twin-reg-pick label {
+  display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; padding: 8px 10px;
+  border: 1px solid var(--tw-hair); border-radius: var(--r-sm); font-size: 14px; cursor: pointer;
+}
+.twin-reg-pick label.on { border-color: var(--primary); color: var(--primary); }
+.twin-reg-pick label span { color: var(--tw-ink-2); }
+.twin-reg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.twin-reg-steps { margin: 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.twin-reg-steps .bad { color: var(--danger); }
 .twin-replay {
   position: absolute; left: 12px; right: 12px; bottom: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 8px 12px; border-radius: var(--r-md); background: var(--tw-glass); border: 1px solid var(--tw-hair); color: var(--tw-ink); font-size: 14px;

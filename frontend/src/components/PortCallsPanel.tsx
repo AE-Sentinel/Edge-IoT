@@ -13,7 +13,18 @@ const when = (iso: string | null) =>
 const priority = (v: PortCallVessel) => (v.longStay ? 2 : 0) + (v.exposure?.high ? 1 : 0);
 
 /** 오른쪽 열: 해양수산부 Port-MIS 입출항 신고 기반 북항 재항 화물선. 센서 계류삭과 섞지 않음. */
-export function PortCallsPanel({ data, error, demo }: { data: PortCalls | null; error: string | null; demo: boolean }) {
+export function PortCallsPanel({
+  data,
+  error,
+  demo,
+  onRegister,
+}: {
+  data: PortCalls | null;
+  error: string | null;
+  demo: boolean;
+  /** 관리 선박으로 접안 등록(트윈 카드 열기). 3D 장면을 쓰지 않는 키보드 사용자도 같은 흐름에 접근함. */
+  onRegister?: (v: PortCalls["inPort"][number]) => void;
+}) {
   const arrivals = data?.recent.filter((e) => e.event === "ARRIVAL").length ?? 0;
   const departures = data?.recent.filter((e) => e.event === "DEPARTURE").length ?? 0;
   const warnWind = data?.wind?.pilotage.status === "APPROACHING" || data?.wind?.pilotage.status === "EXCEEDED";
@@ -73,6 +84,11 @@ export function PortCallsPanel({ data, error, demo }: { data: PortCalls | null; 
                     {BERTH_LABEL[v.berthCheck.status]}
                   </span>
                 </span>
+                {onRegister && (
+                  <button className="btn-sm pc-register" onClick={() => onRegister(v)}>
+                    접안 등록 · 계류삭 연결
+                  </button>
+                )}
               </li>
             ))}
           </ul>

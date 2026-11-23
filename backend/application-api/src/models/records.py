@@ -269,6 +269,11 @@ class VesselRecord:
     lat: Optional[float] = None
     lon: Optional[float] = None
     status: str = "BERTHED"
+    # Port-MIS reference when registered from a real 입출항 신고 (dedupes the twin's real-only list).
+    callSign: Optional[str] = None
+    nationality: Optional[str] = None
+    grossTonnage: Optional[float] = None
+    portCallArrivedAt: Optional[str] = None
 
     def to_dict(self) -> dict:
         return _clean(asdict(self))

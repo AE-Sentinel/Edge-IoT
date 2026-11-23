@@ -74,6 +74,23 @@ export function VesselDetail({
                   </b>
                 </div>
               )}
+              {vessel.callSign && (
+                <div title="Port-MIS 입출항 신고에서 등록한 선박">
+                  <span>호출부호 · 국적</span>
+                  <b>
+                    {vessel.callSign} · {vessel.nationality || "–"}
+                  </b>
+                </div>
+              )}
+              {vessel.callSign && (
+                <div>
+                  <span>총톤수 · Port-MIS 입항</span>
+                  <b>
+                    {vessel.grossTonnage != null ? `${vessel.grossTonnage.toLocaleString("ko-KR")}톤` : "–"} ·{" "}
+                    {vessel.portCallArrivedAt ? new Date(vessel.portCallArrivedAt).toLocaleString("ko-KR") : "–"}
+                  </b>
+                </div>
+              )}
               <div>
                 <span>위도</span>
                 <b>{vessel.lat != null ? vessel.lat.toFixed(4) : "–"}</b>
