@@ -527,6 +527,8 @@ button { font-family: inherit; }
 }
 .twin-legend-hint { color: var(--tw-ink-3); }
 .twin-legend-sep { width: 1px; height: 16px; background: var(--tw-hair); }
+.twin-credits { color: var(--tw-ink-3); text-decoration: underline; text-underline-offset: 2px; }
+.twin-credits:hover { color: var(--tw-ink); }
 .twin-hint {
   display: inline-flex; align-items: center; gap: 5px;
   color: var(--tw-ink-2); font-size: 11.5px;

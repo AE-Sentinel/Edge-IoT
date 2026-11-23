@@ -408,6 +408,10 @@ export function Hud({
         <ControlHint part="left" extra="↻" label="드래그 회전" />
         <ControlHint part="wheel" extra="＋" label="휠 확대" />
         <ControlHint part="left" extra="✕" label="배경 클릭 · 선택 해제" />
+        <span className="twin-legend-sep" />
+        <a className="twin-credits" href={`${import.meta.env.BASE_URL}twin/credits.html`} target="_blank" rel="noreferrer">
+          에셋 출처
+        </a>
       </section>
 
       {/* ── 우측 하단: 시계 ───────────────────────────────────────────── */}
