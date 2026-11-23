@@ -120,7 +120,7 @@ src/
                   #   EventsHistory, LineDetail, EventDetail, RopeScene
   twin/           # 디지털 트윈: PortScene(3D), Hud, DigitalTwin, layout,
                   #   palette, daylight, demo, port 윈도 피처,
-                  #   people(작업자 시뮬레이션), Workers
+                  #   people(작업자 시뮬레이션), Workers, SceneFx(그림자·AO)
   twin/models/    # 실사화 형상: QuayFixtures, MooringRig, QuaySurface,
                   #   StsCrane, Backdrop, ShipGlb(선박 GLB), ShipMarkings(선명·흘수 표시),
                   #   hullShape(선체 단면), City, SkylinePanorama
@@ -143,6 +143,7 @@ public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB·굽기 �
   치수, 에셋 출처, 교체 절차는 [`docs/docs/architecture/twin-photoreal-assets.md`](../docs/docs/architecture/twin-photoreal-assets.md)가 기준입니다.
 - **`twin/people.ts`** — 안벽 작업자 배회·위험 반경 대피 시뮬레이션(three/react 의존 없음).
 - **`twin/Workers.tsx`** — 작업자 클레이 인형 InstancedMesh 표시와 집결지 마커.
+- **`twin/SceneFx.tsx`** — 장면 전체의 태양 그림자(타깃 추종 그림자 범위)와 GTAO 주변광 차폐. 불투명 조명 재질만 그림자·AO에 참여하고, 하늘·바다·글로·위험 반경·클릭 영역은 AO 뒤에 그립니다. 느린 PC에서는 AO, 그림자 순서로 자동으로 끕니다. 기준은 [`twin-photoreal-assets.md`](../docs/docs/architecture/twin-photoreal-assets.md) 9절입니다.
 - **`twin/DigitalTwin.tsx`** — 대시보드 구성(KPI 띠 + 3D 트윈 카드 + 오른쪽 열), 선택/포커스 카메라(선박 선택 시 안벽
   쪽에서 계류삭을 정면으로 보는 시점), 상세 슬라이드오버 오케스트레이션.
 - **`twin/Hud.tsx`** — 3D 장면 위 오버레이(경보 배너·범례·시계)와 오른쪽 열 패널(KPI 띠, AI 대응 가이드, 최근 이벤트)과 계류삭 행(`LineRow`, 사이드바에서 재사용).
