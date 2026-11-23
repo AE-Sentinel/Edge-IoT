@@ -61,7 +61,7 @@
 |---|---|
 | 배회 범위 | 안벽 끝에서 육지 쪽 z -1.5 ~ -48m 띠, 각자 배정된 볼라드 x ± 35m |
 | 배정 볼라드 | 계류삭이 연결된 볼라드 중 무작위 1개, 연결된 볼라드가 없으면 전체 볼라드 |
-| 회피 대상 | 볼라드(반경 1.2m), 크레인 다리(반경 2.8m), 활성 위험 반경 |
+| 회피 대상 | 볼라드(반경 1.6m, 게이트웨이 상자와 경광등 포함), 크레인 다리(반경 2.8m), 활성 위험 반경 |
 | 보행 | 속도 0.68~1.18m/s, 한 번에 2~25m 이동 후 2.5~9.5초 정지 |
 | 대피 기준 | 위험(DANGER) 계류삭이 연결된 볼라드의 스냅백 반경, 주의 단계는 대피 안 함 |
 | 대피 반경 | `snapbackRadius()` 값(`radiusMeters`, 기본 30m, 10~80m 범위)으로 화면 링과 같은 값 |
@@ -110,14 +110,19 @@ src/
   twin/           # 디지털 트윈: PortScene(3D), Hud, DigitalTwin, layout,
                   #   palette, daylight, demo, port 윈도 피처,
                   #   people(작업자 시뮬레이션), Workers
+  twin/models/    # 실사화 형상: QuayFixtures, MooringRig, QuaySurface,
+                  #   StsCrane, Backdrop
   lib/            # api, types, config, amplify, useWebSocket, acoustic
-public/  wireframes/(screens 캡처)  tests/
+public/  twin/(CC0 하늘·콘크리트 에셋, credits.html)  wireframes/(screens 캡처)  tests/
 ```
 
 ## 주요 컴포넌트
 
 - **`twin/PortScene.tsx`** — R3F 3D 씬: 안벽·볼라드·선박·계류삭·크레인·컨테이너
   야드·부산항대교, 낮/밤 셰이더, 위험반경·비콘, 클릭 상호작용(선박/볼라드/계류삭).
+- **`twin/models/`** — 북항 실사화 형상: 볼라드·방충재(`QuayFixtures`), 계류 연결부·센서 장비
+  (`MooringRig`), PBR 안벽 표면(`QuaySurface`), STS 크레인(`StsCrane`), 사장교·산지(`Backdrop`).
+  치수, 에셋 출처, 교체 절차는 [`docs/docs/architecture/twin-photoreal-assets.md`](../docs/docs/architecture/twin-photoreal-assets.md)가 기준입니다.
 - **`twin/people.ts`** — 안벽 작업자 배회·위험 반경 대피 시뮬레이션(three/react 의존 없음).
 - **`twin/Workers.tsx`** — 작업자 클레이 인형 InstancedMesh 표시와 집결지 마커.
 - **`twin/DigitalTwin.tsx`** — 씬 + HUD 조합, 선택/포커스 카메라(선박 선택 시 안벽

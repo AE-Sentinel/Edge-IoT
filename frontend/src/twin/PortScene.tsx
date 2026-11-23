@@ -42,6 +42,7 @@ import { Workers } from "./Workers";
 import { QuayFixtures } from "./models/QuayFixtures";
 import { QuaySurface } from "./models/QuaySurface";
 import { CRANE_LIGHTS, StsCrane } from "./models/StsCrane";
+import { BRIDGE, bridgeGeometry, LAND_HILLS, terrainGeometry, YEONGDO } from "./models/Backdrop";
 import { BOLLARD_EYE, chainGeometry, isSensorLine, SensorStation, useRopeInflate } from "./models/MooringRig";
 
 /* ────────────────────────── shared helpers ─────────────────────────────── */
@@ -278,7 +279,7 @@ function Sun() {
   );
 }
 
-/** Yard landmass, city-block silhouettes and mountain ridges behind the port. */
+/** Yard landmass, city blocks and forested hills behind the port. */
 function Land() {
   const day = useContext(DayCtx);
   const cityRef = useRef<THREE.InstancedMesh>(null);
@@ -298,7 +299,7 @@ function Land() {
     const mesh = cityRef.current;
     if (!mesh) return;
     const m = new THREE.Matrix4();
-    const base = mixHex("#1b2836", "#93a3b2", day);
+    const base = mixHex("#1b2836", "#cfd1cc", day); // Busan apartment blocks read light beige-white by day
     const col = new THREE.Color();
     city.forEach((b, i) => {
       m.compose(
@@ -318,16 +319,15 @@ function Land() {
     [city],
   );
 
-  const mountains = useMemo(
-    () => [
-      { x: -1700, z: -1250, r: 720, h: 300 },
-      { x: -700, z: -1400, r: 640, h: 380 },
-      { x: 260, z: -1300, r: 560, h: 260 },
-      { x: 1150, z: -1380, r: 700, h: 340 },
-      { x: 2100, z: -1200, r: 620, h: 240 },
-    ],
+  const hills = useMemo(
+    () => ({
+      land: terrainGeometry({ x0: -3600, x1: 3600, z0: -2700, z1: -980 }, LAND_HILLS, 4),
+      yeongdo: terrainGeometry({ x0: 1100, x1: 3700, z0: 2600, z1: 4300 }, YEONGDO, -6),
+    }),
     [],
   );
+  useEffect(() => () => Object.values(hills).forEach((g) => g.dispose()), [hills]);
+  const hillTint = mixHex("#1d2733", "#ffffff", day);
 
   return (
     <group>
@@ -344,112 +344,59 @@ function Land() {
         beacons.map((p, i) => (
           <Glow key={i} position={p} color="#ffb36b" scale={16} opacity={0.55 * (1 - day)} />
         ))}
-      {mountains.map((m, i) => (
-        <mesh key={i} position={[m.x, 0, m.z]}>
-          <coneGeometry args={[m.r, m.h, 7]} />
-          <meshStandardMaterial color={mixHex("#131d2a", "#51636f", day)} roughness={1} flatShading />
+      {/* forested hills behind the terminals, Yeongdo across the fairway */}
+      {[hills.land, hills.yeongdo].map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshStandardMaterial vertexColors color={hillTint} roughness={1} />
         </mesh>
       ))}
     </group>
   );
 }
 
-/** Busan Harbor Bridge silhouette crossing the fairway east of the berth. */
+/** Busan Harbor Bridge (cable-stayed, inverted-Y pylons) crossing the fairway east of the berth. */
 function HarborBridge() {
   const day = useContext(DayCtx);
   const night = 1 - day;
-  const cableCurves = useMemo(() => {
-    const mk = (pts: [number, number][]) =>
-      new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(pts[0][0], pts[0][1], 0),
-        new THREE.Vector3(pts[1][0], pts[1][1], 0),
-        new THREE.Vector3(pts[2][0], pts[2][1], 0),
-      );
-    return [
-      mk([[-2300, 48], [-1250, 62], [-300, 170]]),
-      mk([[-300, 170], [0, -14], [300, 170]]),
-      mk([[300, 170], [1250, 62], [2300, 48]]),
-    ];
-  }, []);
-  const cableGeoms = useMemo(
-    () => cableCurves.map((c) => new THREE.TubeGeometry(c, 40, 1.6, 6, false)),
-    [cableCurves],
-  );
-  const hangers = useMemo(() => {
-    const center = cableCurves[1];
-    return range(9).map((i) => {
-      const t = (i + 1) / 10;
-      const p = center.getPoint(t);
-      return { x: p.x, top: p.y };
-    });
-  }, [cableCurves]);
-
-  const cableMat = (
-    <meshStandardMaterial
-      color={mixHex("#3a2b1c", "#8a8f96", day)}
-      emissive="#e8964f"
-      emissiveIntensity={mix(0.8, 0.06, day)}
-      fog
-    />
-  );
+  const g = useMemo(bridgeGeometry, []);
+  useEffect(() => () => Object.values(g).forEach((x) => x.dispose()), [g]);
+  const { pylonX, deckY, halfLength, pylonTopY } = BRIDGE;
 
   return (
     <group position={[2100, 0, 700]} rotation={[0, Math.PI / 2, 0]}>
-      {/* deck */}
-      <mesh position={[0, 58, 0]}>
-        <boxGeometry args={[4600, 5, 22]} />
+      <mesh geometry={g.concrete}>
         <meshStandardMaterial
-          color={mixHex("#131c26", "#7a848d", day)}
+          color={mixHex("#2a333d", "#c9c4b8", day)}
+          roughness={0.85}
+          emissive="#2a3b52"
+          emissiveIntensity={0.3 * night}
+        />
+      </mesh>
+      <mesh geometry={g.deck}>
+        <meshStandardMaterial
+          color={mixHex("#131c26", "#8d949a", day)}
+          roughness={0.8}
           emissive="#233246"
           emissiveIntensity={0.35 * night}
         />
       </mesh>
-      {/* towers */}
-      {[-300, 300].map((tx) =>
-        [-9, 9].map((tz) => (
-          <mesh key={`${tx}:${tz}`} position={[tx, 88, tz]}>
-            <boxGeometry args={[10, 176, 8]} />
-            <meshStandardMaterial
-              color={mixHex("#16222f", "#8b959e", day)}
-              emissive="#2a3b52"
-              emissiveIntensity={0.3 * night}
-            />
-          </mesh>
-        )),
-      )}
-      {[-300, 300].map((tx) => (
-        <mesh key={tx} position={[tx, 168, 0]}>
-          <boxGeometry args={[11, 9, 28]} />
-          <meshStandardMaterial color="#16222f" emissive="#2a3b52" emissiveIntensity={0.3} />
-        </mesh>
-      ))}
-      {/* main cables (two planes) */}
-      {[-9, 9].map((cz) => (
-        <group key={cz} position={[0, 0, cz]}>
-          {cableGeoms.map((g, i) => (
-            <mesh key={i} geometry={g}>{cableMat}</mesh>
-          ))}
-        </group>
-      ))}
-      {/* hangers on the centre span */}
-      {hangers.map((h, i) => (
-        <mesh key={i} position={[h.x, (h.top + 60) / 2, 0]}>
-          <cylinderGeometry args={[0.5, 0.5, Math.max(2, h.top - 60), 4]} />
-          <meshStandardMaterial
-            color={mixHex("#2a2018", "#7d838a", day)}
-            emissive="#c97f42"
-            emissiveIntensity={0.45 * night}
-          />
-        </mesh>
-      ))}
-      {/* tower beacons + deck lights */}
+      <lineSegments geometry={g.stays}>
+        <lineBasicMaterial color={mixHex("#e8964f", "#d7dade", day)} />
+      </lineSegments>
+      {/* pylon-top beacons + deck lights */}
       {night > 0.15 &&
-        [-300, 300].map((tx) => (
-          <Glow key={tx} position={[tx, 182, 0]} color="#ffc07a" scale={26} opacity={0.8 * night} />
+        [-pylonX, pylonX].map((tx) => (
+          <Glow key={tx} position={[tx, pylonTopY + 6, 0]} color="#ffc07a" scale={26} opacity={0.8 * night} />
         ))}
       {night > 0.15 &&
         range(11).map((i) => (
-          <Glow key={i} position={[-2000 + i * 400, 66, 0]} color="#ffd9a0" scale={15} opacity={0.5 * night} />
+          <Glow
+            key={i}
+            position={[-halfLength + 300 + i * 400, deckY + 8, 0]}
+            color="#ffd9a0"
+            scale={15}
+            opacity={0.5 * night}
+          />
         ))}
     </group>
   );
