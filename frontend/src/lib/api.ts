@@ -11,6 +11,7 @@ import type {
   LineLayout,
   LineStatus,
   MarineContext,
+  PortCalls,
   PiezoBandSettings,
   PiezoSensor,
   RiskLevel,
@@ -140,6 +141,7 @@ export const api = {
   getLine: (id: string) => req<LineStatus>("GET", `/v1/lines/${encodeURIComponent(id)}`),
   summary: () => req<DashboardSummary>("GET", "/v1/dashboard/summary"),
   marine: () => req<MarineContext>("GET", "/v1/port/marine"),
+  portCalls: () => req<PortCalls>("GET", "/v1/port/calls"),
   listEvents: (q: EventQuery = {}) =>
     req<EventRecord[]>("GET", `/v1/events${qs(q as Record<string, string | number | undefined>)}`),
   getEvent: (id: string) => req<EventRecord>("GET", `/v1/events/${encodeURIComponent(id)}`),

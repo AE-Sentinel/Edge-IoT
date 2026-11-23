@@ -201,6 +201,32 @@ export interface MarineContext {
   stale: boolean;
 }
 
+/** GET /v1/port/calls: 해양수산부 Port-MIS 입출항 신고 기반 북항 화물선(서버 10분 캐시). */
+export interface PortCallVessel {
+  callSign: string;
+  name: string;
+  nationality: string;
+  type: string;
+  kind: "container" | "bulk" | "tanker" | "generic";
+  grossTonnage: number | null;
+  berth: string;
+  arrivedAt: string | null;
+  departureEta: string | null;
+  event?: "ARRIVAL" | "DEPARTURE";
+  at?: string;
+}
+export interface PortCalls {
+  source: "MOF_PORT_MIS";
+  portAuthority: { code: string; name: string };
+  window: { from: string; to: string };
+  inPort: PortCallVessel[];
+  recent: PortCallVessel[];
+  reportsScanned: number;
+  truncated: boolean;
+  fetchedAt: string;
+  stale: boolean;
+}
+
 export interface DashboardSummary {
   totalLines: number;
   riskCounts: Record<RiskLevel, number>;

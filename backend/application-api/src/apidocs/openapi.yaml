@@ -368,6 +368,23 @@ paths:
         "503":
           description: 관측 데이터를 가져오지 못함
 
+  /v1/port/calls:
+    get:
+      tags: [Dashboard]
+      summary: 부산 북항 화물선 재항·최근 입출항 (해양수산부 Port-MIS 입출항 신고, 10분 캐시)
+      description: >
+        최근 7일 입항 신고를 조회해 북항 화물 부두(신선대, 감만, 신감만, 자성대, 우암, 중앙부두, 양곡)의
+        화물선만 남깁니다. 출항 신고가 없거나 출항 시각이 미래인 선박을 재항으로 봅니다.
+      operationId: getPortCalls
+      responses:
+        "200":
+          description: 재항 선박과 최근 24시간 입출항
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortCalls" }
+        "503":
+          description: 입출항 신고 데이터를 가져오지 못함
+
   /v1/alerts:
     get:
       tags: [Alerts]
@@ -1189,6 +1206,33 @@ components:
         - type: object
           properties:
             data: { $ref: "#/components/schemas/EventRecord" }
+
+    PortCallVessel:
+      type: object
+      properties:
+        callSign: { type: string }
+        name: { type: string }
+        nationality: { type: string }
+        type: { type: string, description: Port-MIS 선박종류명 }
+        kind: { type: string, enum: [container, bulk, tanker, generic] }
+        grossTonnage: { type: integer, nullable: true }
+        berth: { type: string, description: 계선시설명 }
+        arrivedAt: { type: string, format: date-time, nullable: true }
+        departureEta: { type: string, format: date-time, nullable: true }
+        event: { type: string, enum: [ARRIVAL, DEPARTURE], description: recent 항목에만 있음 }
+        at: { type: string, format: date-time, description: recent 항목에만 있음 }
+    PortCalls:
+      type: object
+      properties:
+        source: { type: string, example: MOF_PORT_MIS }
+        portAuthority: { type: object, properties: { code: { type: string, example: "020" }, name: { type: string } } }
+        window: { type: object, properties: { from: { type: string, format: date }, to: { type: string, format: date } } }
+        inPort: { type: array, items: { $ref: "#/components/schemas/PortCallVessel" } }
+        recent: { type: array, items: { $ref: "#/components/schemas/PortCallVessel" } }
+        reportsScanned: { type: integer }
+        truncated: { type: boolean }
+        fetchedAt: { type: string, format: date-time }
+        stale: { type: boolean }
 
     MarineContext:
       type: object
