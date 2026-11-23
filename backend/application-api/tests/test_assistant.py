@@ -116,8 +116,18 @@ def _final(stop: str, content: list, inp: int = 100, out: int = 20):
 
 
 class _Stream:
-    def __init__(self, texts: list[str], final) -> None:
-        self.text_stream, self._final = texts, final
+    """Iterates SDK-like events: a str item is a text delta, ("thinking", str) a thinking delta."""
+
+    def __init__(self, texts: list, final) -> None:
+        self._items, self._final = texts, final
+
+    def __iter__(self):
+        for item in self._items:
+            if isinstance(item, tuple):
+                yield SimpleNamespace(type="thinking", thinking=item[1])
+            else:
+                yield SimpleNamespace(type="text", text=item)
+            yield SimpleNamespace(type="content_block_delta")  # the SDK also yields the raw event
 
     def __enter__(self):
         return self
@@ -184,6 +194,26 @@ class RunTest(unittest.TestCase):
         self.assertEqual(rec["ttl"], 1000 + assistant_store.TURN_TTL_SEC)
         self.assertNotIn("email", json.dumps(rec, ensure_ascii=False))
         self.assertTrue(assistant_store.try_lock("user-a", 1))  # released
+
+    def test_thinking_streams_as_frames_but_stays_out_of_the_audit(self) -> None:
+        long = "해양 실측과 위험 반경을 동시에 확인해야 합니다. " * 3  # > DELTA_FLUSH_CHARS: flushed in chunks
+        client = _Client([
+            ([("thinking", long[i:i + 10]) for i in range(0, len(long), 10)], _final("tool_use", [_block(type="tool_use", id="tu1", name="get_lines", input={"vessel_id": None, "line_id": None})])),
+            ([("thinking", "결과를 정리합니다."), "위험 계류삭은 없습니다."], _final("end_turn", [_block(type="text", text="...")])),
+        ])
+        svc.run(self.event, client=client, repo=self.repo, push=self.push, clock=lambda: 1000)
+
+        kinds = [f["type"] for f in self.frames]
+        thinking = [f["text"] for f in self.frames if f["type"] == "assistant.thinking"]
+        self.assertEqual("".join(thinking), long + "결과를 정리합니다.")
+        self.assertGreater(len(thinking), 2)  # chunked, not one blob
+        self.assertLessEqual(len(thinking), len(long) // svc.DELTA_FLUSH_CHARS + 2)  # not one frame per raw delta
+        self.assertLess(kinds.index("assistant.thinking"), kinds.index("assistant.progress"))
+        # the second turn's thinking is flushed before its first text delta
+        self.assertEqual(kinds[kinds.index("assistant.delta") - 1], "assistant.thinking")
+        (rec,) = assistant_store.history(CID)
+        self.assertNotIn("결과를 정리", json.dumps(rec, ensure_ascii=False))
+        self.assertEqual(rec["answer"], "위험 계류삭은 없습니다.")
 
     def test_refusal_does_not_run_tools_and_history_is_replayed(self) -> None:
         assistant_store.save_turn({"conversationId": CID, "requestId": "r0", "createdAt": "2026", "sub": "user-a", "question": "이전 질문", "answer": "이전 답"})
