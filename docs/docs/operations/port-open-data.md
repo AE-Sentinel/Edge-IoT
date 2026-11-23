@@ -72,3 +72,24 @@ curl -s -H "Authorization: Bearer $ID_TOKEN" "$API_BASE/v1/port/marine" | jq '{s
 | 200, `stale: false` | 정상 |
 | 200, `stale: true` | 상류 호출 실패 후 직전 값 반환. CloudWatch 로그의 `marine context fetch failed` 원인 확인 |
 | 503 `MARINE_UNAVAILABLE` | 인증키 미등록·오류 또는 공공데이터포털 장애. 로그에 `resultCode=30`이면 Decoding 키 여부 확인, `22`면 일일 한도 초과 |
+
+## 6. 2단계 AIS 수신 범위 테스트
+
+aisstream.io는 베타 서비스이고 부산 북항 수신 범위가 확인되지 않았습니다. 연동 구현 전에 아래 절차로 10분간 수신 선박 수를 측정하십시오.
+
+1. [aisstream.io](https://aisstream.io)에 GitHub 계정으로 가입하고 API 키를 발급하십시오.
+2. 키를 파일에 저장하십시오. 키를 명령줄 인자나 채팅에 넣지 마십시오.
+
+```bash
+mkdir -p ~/.config/ae-sentinel && chmod 700 ~/.config/ae-sentinel
+pbpaste > ~/.config/ae-sentinel/aisstream.key && chmod 600 ~/.config/ae-sentinel/aisstream.key
+```
+
+3. 저장소 루트에서 `node scripts/dev/ais-coverage-probe.mjs 10`을 실행하십시오. Node 22 이상이 필요합니다.
+4. 결과의 선박 수와 메시지 수로 진행 여부를 판단하십시오. 범위는 위도 35.03~35.13, 경도 129.02~129.14(북항 선석, 내항, 외항 묘박지)입니다.
+
+| 10분 결과 | 판단 |
+|---|---|
+| 선박 10척 이상, 이동 선박 포함 | 연동 진행 |
+| 선박 1~9척 | 연동하되 화면에 수신 범위 한계 표시 |
+| 0척 또는 연결 종료 | 연동 보류, 다른 AIS 출처 검토 |
