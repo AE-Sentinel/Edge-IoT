@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Html, Line, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import type { LineStatus, RiskLevel } from "../lib/types";
+import type { LineStatus, RiskLevel, Vessel } from "../lib/types";
 import {
   ACCENT,
   effectiveRisk,
@@ -483,11 +483,11 @@ function Quay({ layout }: { layout: TwinLayout }) {
 
 /* ────────────────────────── ships ──────────────────────────────────────── */
 
-function ShipModel({ dims, seed }: { dims: ShipDims; seed: number }) {
+function ShipModel({ dims, seed }: { dims: ShipDims & { vessel: Vessel }; seed: number }) {
   const night = 1 - useContext(DayCtx);
   return (
     <group>
-      <ShipGlb dims={dims} seed={seed} day={1 - night} />
+      <ShipGlb dims={dims} seed={seed} day={1 - night} vessel={dims.vessel} />
       {/* steaming light on the foremast top (ships.py foremast at 0.86·L/2) */}
       {night > 0.15 && (
         <Glow position={[dims.length * 0.43, dims.deckY * 1.85, 0]} color="#fff2cf" scale={7} opacity={0.8 * night} />
