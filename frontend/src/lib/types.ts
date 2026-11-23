@@ -408,7 +408,7 @@ export interface GuidanceSnapshot {
 }
 
 /** WebSocket frames streamed by the AI assistant for one question (`requestId`).
- *  Order: start → (progress | delta)* → done | error. See docs/docs/operations/ai-assistant.md. */
+ *  Order: start → (thinking | progress | delta)* → done | error. See docs/docs/operations/ai-assistant.md. */
 interface AssistantFrameBase {
   requestId: string;
   conversationId: string;
@@ -417,6 +417,7 @@ interface AssistantFrameBase {
 export type AssistantFrame =
   | (AssistantFrameBase & { type: "assistant.start" })
   | (AssistantFrameBase & { type: "assistant.progress"; tool: string; label: string })
+  | (AssistantFrameBase & { type: "assistant.thinking"; text: string })
   | (AssistantFrameBase & { type: "assistant.delta"; text: string })
   | (AssistantFrameBase & { type: "assistant.done"; answer: string; stopReason: string | null; notice: string | null })
   | (AssistantFrameBase & { type: "assistant.error"; code: string; message: string });

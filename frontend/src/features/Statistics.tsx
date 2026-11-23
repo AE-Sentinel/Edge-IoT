@@ -3,6 +3,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { PeriodFilter, usePeriod } from "../components/PeriodFilter";
 import { RiskStatus } from "../components/RiskStatus";
 import { HBars, StackedColumns } from "../components/charts";
+import { CountUp } from "../components/CountUp";
 import {
   buckets,
   coverageStart,
@@ -102,7 +103,7 @@ export function Statistics() {
             <div className="ov">
               <span className="klabel">전체 이벤트</span>
               <b className="kval">
-                {s.total.toLocaleString("ko-KR")}
+                <CountUp value={s.total} />
                 <small>건</small>
               </b>
               <Delta cur={s.total} prev={p.total} />
@@ -112,7 +113,7 @@ export function Statistics() {
                 <RiskStatus risk="DANGER" />
               </span>
               <b className="kval">
-                {s.danger.toLocaleString("ko-KR")}
+                <CountUp value={s.danger} />
                 <small>건</small>
               </b>
               <Delta cur={s.danger} prev={p.danger} />
@@ -122,7 +123,7 @@ export function Statistics() {
                 <RiskStatus risk="CAUTION" />
               </span>
               <b className="kval">
-                {s.caution.toLocaleString("ko-KR")}
+                <CountUp value={s.caution} />
                 <small>건</small>
               </b>
               <Delta cur={s.caution} prev={p.caution} />

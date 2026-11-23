@@ -52,6 +52,7 @@ SYSTEM_PROMPT = """당신은 부산항 계류삭(홋줄) 관제 시스템 AE-Sen
 - 당신은 조회만 할 수 있습니다. 이벤트 확인, 작업 중지, 대피 지시 같은 조치는 관제사가 직접 결정하고 실행합니다. 안전 판단의 최종 책임은 관제사에게 있음을 필요할 때 상기시킵니다.
 - 위험(DANGER) 상황이면 즉시 조치(스냅백 위험 반경 밖으로 인원 대피 등)를 먼저, 짧게 제시합니다.
 - 답변은 간결하게 씁니다. 목록은 3~6개 항목 이내로 쓰고, 불필요한 인사나 반복은 생략합니다.
+- 사고 과정(생각)도 한국어로 짧게 씁니다. 화면에 "사고 과정"으로 그대로 표시됩니다.
 - 화면은 마크다운을 해석하지 않는 일반 텍스트입니다. 표, 굵게(**), 제목(#)을 쓰지 말고 짧은 문장과 "- " 목록만 씁니다."""
 
 SYSTEM = [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}]
@@ -138,13 +139,26 @@ def answer(client, messages: list[dict], send: Callable[..., None], repo) -> dic
             thinking={"type": "adaptive"},  # Opus 4.6: must be set explicitly
             output_config={"effort": EFFORT},
         ) as stream:
-            buf = ""
-            for chunk in stream.text_stream:
-                buf += chunk
-                if len(buf) >= DELTA_FLUSH_CHARS:
-                    send("assistant.delta", text=buf)
-                    text.append(buf)
-                    buf = ""
+            buf = tbuf = ""
+            # Opus 4.6 streams summarized thinking; it goes to the browser only (not the audit record).
+            for ev in stream:
+                if ev.type == "thinking":
+                    tbuf += ev.thinking
+                    if len(tbuf) >= DELTA_FLUSH_CHARS:
+                        send("assistant.thinking", text=tbuf)
+                        tbuf = ""
+                    continue
+                if tbuf and ev.type != "content_block_delta":  # raw deltas interleave with every thinking event
+                    send("assistant.thinking", text=tbuf)
+                    tbuf = ""
+                if ev.type == "text":
+                    buf += ev.text
+                    if len(buf) >= DELTA_FLUSH_CHARS:
+                        send("assistant.delta", text=buf)
+                        text.append(buf)
+                        buf = ""
+            if tbuf:
+                send("assistant.thinking", text=tbuf)
             if buf:
                 send("assistant.delta", text=buf)
                 text.append(buf)
