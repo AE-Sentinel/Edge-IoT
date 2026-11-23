@@ -167,7 +167,7 @@ export function SmsRecipientsManage() {
       <div className="page-head">
         <div>
           <h2>SMS 수신자</h2>
-          <div className="muted" style={{ fontSize: 12 }}>
+          <div className="muted" style={{ fontSize: 14 }}>
             CAUTION/DANGER 이벤트 발생 시 활성·수신동의 사용자에게 직접 SMS를 발송합니다.
           </div>
         </div>
@@ -198,13 +198,13 @@ export function SmsRecipientsManage() {
                   </span>
                   <div>
                     <strong>{recipient.name}</strong>
-                    <div className="muted" style={{ fontSize: 12 }}>
+                    <div className="muted" style={{ fontSize: 14 }}>
                       {recipient.phoneNumber} · {recipient.siteId || "전체 site"} · {recipient.berthId || "전체 berth"}
                     </div>
                   </div>
                 </div>
                 <span className="badge">{recipient.role || "역할 미지정"}</span>
-                <span className="muted" style={{ minWidth: 170, fontSize: 12 }}>
+                <span className="muted" style={{ minWidth: 170, fontSize: 14 }}>
                   최근 발송 {fmtDate(recipient.lastNotifiedAt)}
                 </span>
                 <span className="row-actions">

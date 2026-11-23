@@ -199,7 +199,7 @@ export function VesselsManage() {
                     {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                     <div>
                       <strong>{v.name}</strong>
-                      <div className="muted" style={{ fontSize: 11 }}>
+                      <div className="muted" style={{ fontSize: 14 }}>
                         {v.vesselId} · 계류삭 {vlines.length}
                       </div>
                     </div>

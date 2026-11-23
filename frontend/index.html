@@ -3,7 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2.0.5/fonts/variable/woff2/SUIT-Variable.css" />
     <title>AE-Sentinel 관제</title>
+    <script>
+      // 테마 첫 표시: 저장값, 없으면 OS 설정. 첫 화면 깜빡임 방지용으로 본문 렌더 전에 실행
+      try {
+        var t = localStorage.getItem("ae-theme");
+        document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      } catch (e) { document.documentElement.dataset.theme = "light"; }
+    </script>
   </head>
   <body>
     <div id="root"></div>

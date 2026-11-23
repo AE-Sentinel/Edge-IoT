@@ -224,7 +224,7 @@ export function BollardDetail({
             )}
           </div>
 
-          <div className="muted" style={{ fontSize: 11, marginTop: "auto" }}>
+          <div className="muted" style={{ fontSize: 14, marginTop: "auto" }}>
             {bollard.bollardId} · 갱신 {bollard.updatedAt}
           </div>
         </div>

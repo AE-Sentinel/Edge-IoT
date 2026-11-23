@@ -272,9 +272,9 @@ export function LineDetail({
                 <div style={{ minWidth: 96 }}>
                   <div style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.1 }}>
                     {measuredFreq.toFixed(1)}
-                    <span style={{ fontSize: 13, fontWeight: 500 }}> Hz</span>
+                    <span style={{ fontSize: 14, fontWeight: 500 }}> Hz</span>
                   </div>
-                  <div className="muted" style={{ fontSize: 11 }}>
+                  <div className="muted" style={{ fontSize: 14 }}>
                     {physicalDeviceOffline
                       ? "기본값 · 센서 수신 대기"
                       : liveReadingFresh
@@ -285,7 +285,7 @@ export function LineDetail({
                   </div>
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 5 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, marginBottom: 5 }}>
                     <span className="muted">추정 장력</span>
                     <b>{Math.round((measuredLoadRatio ?? 0) * 100)}% MBL</b>
                   </div>
@@ -300,7 +300,7 @@ export function LineDetail({
                   </div>
                 </div>
               </div>
-              <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+              <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>
                 {physicalDeviceOffline
                   ? "센서가 오프라인이므로 현재값을 기본값 0 Hz로 표시합니다. 마지막 이력은 정밀 분석에서 확인할 수 있습니다."
                   : "압전 센서는 진동수만 계측합니다. 아래 음향(AE) 특징량은 taut-cable 관계(T ∝ f²)로 추정한 값입니다."}
@@ -325,7 +325,7 @@ export function LineDetail({
                 </div>
               )}
               {piezoGuide && (
-                <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
+                <div className="muted" style={{ fontSize: 14, marginTop: 6 }}>
                   현재 가이드 기준은 slack {piezoGuide.slackHz} Hz, critical {piezoGuide.criticalHz} Hz 입니다.
                   실제 이벤트 판정은 이 진동수 기준에 더해 ML 추론과 5개 이벤트 시간 정책을 함께 반영합니다.
                 </div>
@@ -339,7 +339,7 @@ export function LineDetail({
                 {ae.sensorKind === "piezo" ? "음향 방출(AE) · 진동수 기반 추정" : "음향 방출(AE) 이벤트 분석"}
                 <span
                   className="badge"
-                  style={{ fontSize: 10, color: ae.sensorKind === "piezo" ? "var(--caution)" : ae.live ? "var(--normal)" : "var(--muted)" }}
+                  style={{ fontSize: 14, color: ae.sensorKind === "piezo" ? "var(--caution)" : ae.live ? "var(--normal)" : "var(--muted)" }}
                 >
                   {ae.sensorKind === "piezo" ? "추정" : ae.live ? "실시간" : "합성(데모)"}
                 </span>
@@ -411,7 +411,7 @@ export function LineDetail({
               닫기
             </button>
           </div>
-          <div className="muted" style={{ fontSize: 11 }}>
+          <div className="muted" style={{ fontSize: 14 }}>
             {line.lineId} · 갱신 {line.updatedAt}
           </div>
         </div>

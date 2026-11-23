@@ -158,7 +158,7 @@ export function LineForm({
             );
           })}
         </select>
-        <span className="muted" style={{ fontSize: 11 }}>
+        <span className="muted" style={{ fontSize: 14 }}>
           {moored
             ? "계선 중에는 볼라드를 변경할 수 없습니다 (출항 처리 먼저)."
             : bollardLocked
@@ -217,7 +217,7 @@ export function LineForm({
                 currentLineId={existing?.lineId}
               />
             )}
-            <span className="muted" style={{ fontSize: 11 }}>
+            <span className="muted" style={{ fontSize: 14 }}>
               센서는 볼라드가 아니라 각 계류삭의 선박 측 연결 고리에 한 대씩 부착합니다.
             </span>
           </>

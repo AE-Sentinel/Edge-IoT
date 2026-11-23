@@ -95,7 +95,7 @@ export function BollardForm({
       </div>
 
       {!edit && (
-        <div className="muted" style={{ fontSize: 12 }}>
+        <div className="muted" style={{ fontSize: 14 }}>
           볼라드는 안벽의 연결 위치만 정의합니다. 피에조 센서는 각 계류삭을 추가할 때
           선박 측 연결 고리(아이·스플라이스 인근)에 개별 연동합니다.
         </div>

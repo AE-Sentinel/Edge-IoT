@@ -88,7 +88,7 @@ export function EventsHistory() {
           <option value="DANGER">위험</option>
           <option value="CAUTION">주의</option>
         </select>
-        <span className="muted" style={{ alignSelf: "center", fontSize: 12 }}>
+        <span className="muted" style={{ alignSelf: "center", fontSize: 14 }}>
           정상 측정은 추세 분석용으로 저장되며 이 목록에서는 제외됩니다.
         </span>
       </div>

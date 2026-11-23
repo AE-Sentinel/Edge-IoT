@@ -204,7 +204,7 @@ export function Login() {
         </div>
 
         {error && <div className="err">{error}</div>}
-        {notice && !error && <p style={{ color: "#cdccc6", fontSize: 13 }}>{notice}</p>}
+        {notice && !error && <p style={{ color: "#cdccc6", fontSize: 14 }}>{notice}</p>}
 
         {mode === "signup" && (
           <form className="login-card" onSubmit={onSignUp} style={{ gap: "var(--sp-3)" }}>
@@ -380,7 +380,7 @@ export function Login() {
 
         {mode === "newPassword" && (
           <form className="login-card" onSubmit={onNewPassword} style={{ gap: "var(--sp-3)" }}>
-            <p style={{ color: "#cdccc6", fontSize: 13 }}>
+            <p style={{ color: "#cdccc6", fontSize: 14 }}>
               최초 로그인입니다. 새 비밀번호를 설정하세요.
             </p>
             <div className="field">

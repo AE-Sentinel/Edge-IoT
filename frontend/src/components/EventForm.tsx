@@ -83,7 +83,7 @@ export function EventForm({
           />
         </div>
       </div>
-      <div className="muted" style={{ fontSize: 12 }}>
+      <div className="muted" style={{ fontSize: 14 }}>
         수동 생성 이벤트는 ML 파이프라인을 거치지 않습니다(modelVersion: manual).
       </div>
     </Modal>
