@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useSearchParams } from "react-router-dom";
 import {
-  Anchor,
   ChartColumn,
   ChevronDown,
   CircleHelp,
@@ -53,8 +52,7 @@ export function Shell({
           {drawer ? <X size={20} /> : <Menu size={20} />}
         </button>
         <NavLink className="brand" to={home} aria-label="AE-Sentinel 전체 현황">
-          <Anchor size={22} aria-hidden />
-          AE-Sentinel
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}aes-logo.svg`} alt="" />
         </NavLink>
         <span className="slash" aria-hidden>
           /

@@ -306,9 +306,10 @@ button, input, select, textarea { font-family: inherit; }
   border-bottom: 1px solid var(--hairline); background: var(--canvas);
 }
 .brand { display: inline-flex; align-items: center; gap: 8px; height: 44px; font-size: 20px; font-weight: 700; letter-spacing: -0.3px; color: var(--ink); text-decoration: none; }
-.brand svg { color: var(--primary); }
+.brand-logo { display: block; height: 30px; width: auto; }
+.login-logo { display: block; height: 52px; width: auto; }
 .slash { font-size: 22px; color: var(--border-strong); }
-.menu-btn { display: none; }
+.icon.menu-btn { display: none; } /* drawer toggle: narrow screens only; .icon would otherwise show it */
 .icon {
   width: 44px; height: 44px; flex: none; display: grid; place-items: center;
   border: 0; border-radius: var(--r-md); background: var(--surface-strong); color: var(--ink); cursor: pointer;
@@ -418,9 +419,9 @@ button, input, select, textarea { font-family: inherit; }
 }
 @media (max-width: 743px) {
   .top { height: auto; min-height: 56px; flex-wrap: wrap; gap: 8px; padding: 6px 12px; }
-  .menu-btn { display: grid; }
+  .icon.menu-btn { display: grid; }
   .slash { display: none; }
-  .brand { font-size: 18px; }
+  .brand-logo { height: 26px; }
   .bt { order: 4; flex: 1; }
   .bt-btn { width: 100%; }
   .vtabs { order: 5; width: 100%; height: 48px; margin: 0; }

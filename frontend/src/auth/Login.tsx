@@ -199,7 +199,9 @@ export function Login() {
     <div className="login-wrap">
       <div className="login-card">
         <div className="login-brand">
-          <h1>AE-Sentinel</h1>
+          <h1>
+            <img className="login-logo" src={`${import.meta.env.BASE_URL}aes-logo.svg`} alt="AE-Sentinel" />
+          </h1>
           <p>계류삭 파단 예측 · 스냅백 위험구역 관제</p>
         </div>
 
