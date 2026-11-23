@@ -11,6 +11,7 @@ import { LineDetail } from "../features/LineDetail";
 import { LineForm } from "../components/LineForm";
 import { PortScene, type FocusHandle } from "./PortScene";
 import { GuidancePanel, KpiBand, LinesPanel, RecentEventsPanel, TwinOverlay } from "./Hud";
+import { MarinePanel } from "../components/MarinePanel";
 import { approachState, computeTwinLayout, BOLLARD_Z, QUAY_TOP } from "./layout";
 
 /** 관제 대시보드(_maestro 구성): KPI 띠 + [3D 트윈 카드 | 오른쪽 열(AI 대응 가이드·계류삭·최근 이벤트)].
@@ -236,6 +237,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
 
         <aside className="dash-rail" aria-label="관제 패널">
           <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
+          <MarinePanel demo={demo} />
           <LinesPanel
             lines={lines}
             liveReadings={liveReadings}

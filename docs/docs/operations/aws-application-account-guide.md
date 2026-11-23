@@ -225,6 +225,12 @@ aws ssm put-parameter --profile ae-sentinel-v2 --region ap-northeast-2 \
   --value 'a@example.com,b@example.com'
 ```
 
+### 공개 데이터 인증키 (공공데이터포털)
+
+- REST 함수 `ae-sentinel-app-rest`는 `GET /v1/port/marine`에서 국립해양조사원 API를 호출합니다. 인증키는 SSM SecureString `/ae-sentinel/data-go-kr-service-key`(Decoding 키)에서 읽습니다.
+- 함수 환경 변수는 `DATA_GO_KR_KEY_PARAM`(파라미터 이름)과 `KHOA_STATION`(기본 `DT_0005` 부산)입니다. 권한은 템플릿의 `SSMParameterReadPolicy`로 부여합니다.
+- 키가 없으면 해당 API만 503 `MARINE_UNAVAILABLE`을 반환하고 다른 API에는 영향이 없습니다. 등록 절차와 확인 방법은 [부산항 공개 데이터 연동](port-open-data.md)이 기준입니다.
+
 ---
 
 ## 7. 파라미터 (배포 시 조정 가능)
