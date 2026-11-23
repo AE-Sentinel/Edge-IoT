@@ -2,9 +2,9 @@ import type { LineStatus, RiskLevel, Vessel, VesselStatus } from "../lib/types";
 import { effectiveRisk, isLineMonitoringActive } from "../twin/palette";
 
 const RISK_COLOR: Record<RiskLevel, string> = {
-  NORMAL: "#6f8476",
-  CAUTION: "#b0894f",
-  DANGER: "#a8493f",
+  NORMAL: "var(--normal)",
+  CAUTION: "var(--caution)",
+  DANGER: "var(--danger)",
 };
 const RISK_LABEL: Record<RiskLevel, string> = { NORMAL: "정상", CAUTION: "주의", DANGER: "위험" };
 const STATUS_LABEL: Record<VesselStatus, string> = {
@@ -92,7 +92,7 @@ export function VesselDetail({
                     <i
                       style={{
                         width: `${Math.round((monitoringActive ? l.riskScore : 0) * 100)}%`,
-                        background: monitoringActive ? RISK_COLOR[risk] : "#7d8792",
+                        background: monitoringActive ? RISK_COLOR[risk] : "var(--offline)",
                       }}
                     />
                   </span>

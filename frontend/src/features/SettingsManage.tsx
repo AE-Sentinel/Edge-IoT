@@ -124,7 +124,7 @@ export function SettingsManage() {
                 <strong>{parsed.caution} Hz 이상</strong>
               </>
             ) : (
-              <span style={{ color: "#c0392b" }}>
+              <span style={{ color: "var(--danger)" }}>
                 유휴 상한 ≤ 정상 상한 ≤ 주의 상한 순서의 0 이상 숫자를 입력하세요.
               </span>
             )}

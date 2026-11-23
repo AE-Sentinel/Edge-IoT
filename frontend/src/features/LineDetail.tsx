@@ -289,7 +289,7 @@ export function LineDetail({
                     <span className="muted">추정 장력</span>
                     <b>{Math.round((measuredLoadRatio ?? 0) * 100)}% MBL</b>
                   </div>
-                  <div style={{ height: 8, background: "var(--wire)", borderRadius: 4, overflow: "hidden" }}>
+                  <div style={{ height: 8, background: "var(--surface-strong)", borderRadius: 4, overflow: "hidden" }}>
                     <div
                       style={{
                         width: `${Math.round((measuredLoadRatio ?? 0) * 100)}%`,
@@ -370,7 +370,7 @@ export function LineDetail({
           )}
 
           {!line.vesselId && (
-            <div className="alert-msg" style={{ background: "var(--wire)", color: "var(--graphite)", borderColor: "var(--line)" }}>
+            <div className="alert-msg" style={{ background: "var(--surface-strong)", color: "var(--body)", borderColor: "var(--hairline)" }}>
               미계선 상태(접안 선박 없음) — 위험도는 항상 정상입니다.
             </div>
           )}
@@ -382,7 +382,7 @@ export function LineDetail({
           )}
 
           {line.vesselId && line.sensorMode === "DEVICE" && !line.deviceOnline && (
-            <div className="alert-msg" style={{ background: "var(--wire)", color: "var(--graphite)", borderColor: "var(--line)" }}>
+            <div className="alert-msg" style={{ background: "var(--surface-strong)", color: "var(--body)", borderColor: "var(--hairline)" }}>
               실센서 연결 또는 다음 측정값을 기다리고 있습니다. 현재값은 기본값 0 Hz이며 목업 수치는 표시하지 않습니다.
             </div>
           )}
