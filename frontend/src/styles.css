@@ -973,26 +973,65 @@ button, input, select, textarea { font-family: inherit; }
 .pc-list b { font-size: 16px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
 .pc-meta { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* ── AI 대응 가이드 대화 (AssistantChat) ─────────────────────────────────── */
-.ai-chat { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
-.ai-suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+/* ── AI 대응 가이드 대화 (AssistantChat, 메신저형) ───────────────────────── */
+.msgr { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.msgr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.msgr-tag { margin-left: 8px; padding: 1px 8px; border-radius: var(--r-xs, 6px); background: var(--surface-soft); color: var(--muted); font-style: normal; font-size: 14px; font-weight: 600; }
+.msgr-thread { display: flex; flex-direction: column; gap: 16px; min-height: 160px; max-height: 440px; overflow-y: auto; padding: 4px 2px; overscroll-behavior: contain; }
+.msgr-empty { margin: auto 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.msgr-turn { display: flex; flex-direction: column; gap: 12px; }
+.msg { display: flex; gap: 8px; min-width: 0; }
+.msg--me { flex-direction: column; align-items: flex-end; }
+.msg--me .bubble { margin: 0; max-width: 88%; padding: 9px 12px; border-radius: 14px 14px 4px 14px; background: var(--primary-subtle); color: var(--ink); font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-time { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 400; }
+.msg--ai { align-items: flex-start; }
+.msg-avatar { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-soft); color: var(--primary); }
+.msg-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.msg-name { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.msg-text { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-note { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.ai-error { margin: 0; color: var(--danger); font-size: 14px; line-height: 1.5; }
+
+/* 사고 과정: 진행 중에는 펼침, 답변이 끝나면 한 줄 요약으로 접힘(다시 펼칠 수 있음) */
+.think { border: 1px solid var(--hairline); border-radius: var(--r-sm); background: var(--canvas); }
+.think-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 10px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.think-head span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.think-chev { transition: transform var(--t-fast, 160ms) ease-out; }
+.think.is-open .think-chev { transform: rotate(180deg); }
+.think-body { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px; animation: m-fade var(--t-fast, 160ms) ease-out both; }
+.think-text { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.think-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.think-steps li { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--body); }
+.think-steps li.is-done svg { color: var(--normal); }
+.think-steps li.is-running { color: var(--ink); font-weight: 600; }
+
+/* 답변 대기: 점 3개(진행 중에만 표시) */
+.typing { display: inline-flex; gap: 4px; padding: 8px 0; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: typing 1s ease-in-out infinite; }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+@keyframes m-fade { from { opacity: 0; } }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 추천 질문(입력창 위, 가로 스크롤)과 하단 입력창 */
+.msgr-suggest { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
 .ai-chip {
-  padding: 6px 10px; border: 1px solid var(--hairline); border-radius: var(--r-sm);
-  background: var(--canvas); color: var(--body); font: inherit; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer;
+  flex: none; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: var(--r-sm);
+  background: var(--canvas); color: var(--body); font: inherit; font-size: 14px; line-height: 1.4; white-space: nowrap; cursor: pointer;
 }
 .ai-chip:hover:not(:disabled) { background: var(--surface-soft); }
 .ai-chip:disabled { color: var(--muted); cursor: not-allowed; }
-.ai-thread { display: flex; flex-direction: column; gap: 12px; max-height: 360px; overflow-y: auto; }
-.ai-turn { display: flex; flex-direction: column; gap: 6px; }
-.ai-q { margin: 0; align-self: flex-end; max-width: 90%; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-soft); color: var(--ink); font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-a { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-progress { display: block; color: var(--muted); font-size: 14px; }
-.ai-note { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.ai-error { margin: 0; color: var(--danger); font-size: 14px; line-height: 1.5; }
-.ai-form { display: flex; flex-direction: column; gap: 6px; }
-.ai-input { resize: vertical; min-height: 64px; font-size: 15px; line-height: 1.5; }
-.ai-actions { display: flex; align-items: center; gap: 6px; }
-.ai-hint { flex: 1; color: var(--muted); font-size: 14px; }
+.msgr-input { display: flex; align-items: flex-end; gap: 6px; padding: 6px 6px 6px 10px; border: 1px solid var(--border-strong, var(--hairline)); border-radius: var(--r-md); background: var(--canvas); }
+.msgr-input:focus-within { border-color: var(--primary); }
+.msgr-input textarea { flex: 1; min-height: 24px; max-height: 120px; padding: 4px 0; border: 0; background: none; resize: none; font-size: 15px; line-height: 1.5; field-sizing: content; }
+.msgr-input textarea:focus { outline: none; box-shadow: none; }
+.msgr-send { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--r-sm); background: var(--primary); color: #fff; cursor: pointer; }
+.msgr-send:disabled { background: var(--surface-soft); color: var(--muted); cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .typing i, .spin, .think-body, .think-chev { animation: none; transition: none; }
+}
 
 /* 북항 관제 보조: 도선 풍속 기준, 재항 선박 표시, 트윈 바람·재생, 관제일지 */
 .np-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 10px; font-size: 14px; color: var(--body); }

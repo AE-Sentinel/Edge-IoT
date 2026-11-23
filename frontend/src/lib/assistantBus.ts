@@ -18,7 +18,7 @@ export const assistantBus = {
   connectionId: () => connectionId,
 };
 
-const KINDS = new Set(["assistant.start", "assistant.progress", "assistant.delta", "assistant.done", "assistant.error"]);
+const KINDS = new Set(["assistant.start", "assistant.thinking", "assistant.progress", "assistant.delta", "assistant.done", "assistant.error"]);
 
 /** Routes non-dashboard frames; returns true when the frame was consumed here. */
 export function routeAssistantFrame(value: unknown): boolean {
