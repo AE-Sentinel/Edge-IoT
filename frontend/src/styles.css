@@ -467,6 +467,7 @@ button, input, select, textarea { font-family: inherit; }
 .skel-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--canvas); }
 .skel-group--cards { gap: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.guide-alert { display: flex; flex-direction: column; gap: 12px; }
 .pn-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pn-sub { margin: 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pn-title { font-size: 18px; font-weight: 700; line-height: 1.4; }
@@ -506,7 +507,9 @@ button, input, select, textarea { font-family: inherit; }
 .dash-rail > .pn-guide { flex: 1; min-height: 0; overflow-y: auto; }
 .dash-rail .pn-guide > .pn-body { flex: 1; min-height: 0; }
 .dash-rail .msgr { flex: 1; min-height: 0; }
-.dash-rail .msgr-thread { flex: 1; min-height: 120px; max-height: none; }
+.dash-rail .msgr-thread { flex: 1; min-height: 96px; max-height: none; }
+/* 경보 요약이 길면 요약만 스크롤: 대화 입력창·추천 질문이 카드 밖으로 밀리지 않게 함 */
+.dash-rail .guide-alert { flex: none; max-height: 42%; overflow-y: auto; }
 .dash-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .pn-lines .ln-list { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
 
@@ -1053,7 +1056,7 @@ button, input, select, textarea { font-family: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* 추천 질문(입력창 위, 가로 스크롤)과 하단 입력창 */
-.msgr-suggest { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.msgr-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
 .ai-chip {
   flex: none; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: var(--r-sm);
   background: var(--canvas); color: var(--body); font: inherit; font-size: 14px; line-height: 1.4; white-space: nowrap; cursor: pointer;
