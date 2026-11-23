@@ -119,7 +119,7 @@ pbpaste > ~/.config/ae-sentinel/aisstream.key && chmod 600 ~/.config/ae-sentinel
 
 ## 7. 3단계 북항 재항 화물선
 
-**7-1. 해양수산부 선박운항정보의 입출항 신고를 조회해 북항 화물 부두에 머무는 화물선을 표시합니다.** 대시보드 오른쪽 열 "북항 재항 선박" 카드가 이 데이터를 표시합니다. 센서 계류삭 데이터와는 섞지 않습니다.
+**7-1. 해양수산부 선박운항정보의 입출항 신고를 조회해 북항 화물 부두에 머무는 화물선을 표시합니다.** 대시보드 오른쪽 열 "북항 재항 선박" 요약 카드와 상단 "입출항" 탭(`/calls`)이 이 데이터를 표시합니다. 센서 계류삭 데이터와는 섞지 않습니다.
 
 | 항목 | 값 |
 |---|---|
@@ -128,7 +128,7 @@ pbpaste > ~/.config/ae-sentinel/aisstream.key && chmod 600 ~/.config/ae-sentinel
 | 요청 | `prtAgCd=020`(부산), `sde`·`ede`=`yyyyMMdd`, `deGb=I`(입항일 기준), `numOfRows=50`(최대) |
 | 인증키 | 1단계와 같은 SSM `/ae-sentinel/data-go-kr-service-key`. 활용신청만 추가 |
 | 백엔드 | `GET /v1/port/calls`, `clients/port_mis_client.py`, `services/port_call_service.py`, 테스트 `tests/test_port_calls.py` |
-| 프론트엔드 | `components/PortCallsPanel.tsx`, `lib/usePortCalls.ts`(10분마다 조회) |
+| 프론트엔드 | `components/PortCallsPanel.tsx`(요약), `features/PortCallsPage.tsx`(입출항 탭), `components/PortCallModal.tsx`(선박 모달), `lib/northPort.ts` `usePortCalls`(10분마다 조회) |
 
 | 처리 규칙 | 값 |
 |---|---|

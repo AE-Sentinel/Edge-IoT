@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useSearchParams } from "react-router-dom";
 import {
+  Cable,
   ChartColumn,
   ChevronDown,
   CircleHelp,
@@ -9,6 +10,7 @@ import {
   ListChecks,
   LogOut,
   NotebookPen,
+  Ship,
   Menu,
   Moon,
   Sun,
@@ -87,6 +89,7 @@ export function MainTabs() {
       {tab("/", <LayoutDashboard size={18} aria-hidden />, "대시보드", true)}
       {tab("/stats", <ChartColumn size={18} aria-hidden />, "통계")}
       {tab("/report", <FileText size={18} aria-hidden />, "리포트")}
+      {tab("/calls", <Ship size={18} aria-hidden />, "입출항")}
       {tab("/log", <NotebookPen size={18} aria-hidden />, "관제일지")}
       {tab("/events", <ListChecks size={18} aria-hidden />, "이벤트")}
     </nav>
@@ -244,7 +247,7 @@ export function SideNav({
             const st = vesselRisk(vl);
             const on = v.vesselId === selected;
             return (
-              <li key={v.vesselId}>
+              <li key={v.vesselId} className={on ? "vs-item on" : "vs-item"}>
                 <button className={on ? "vs on" : "vs"} aria-pressed={on} onClick={() => onSelect(v.vesselId)}>
                   <span className="vs-name">{v.name}</span>
                   <span className="vs-berth">
@@ -254,7 +257,10 @@ export function SideNav({
                   <span className="vs-n">계류삭 {vl.length}</span>
                 </button>
                 {on && (
-                  <div className="vs-lines">
+                  <div className="vs-lines" role="group" aria-label={`${v.name} 계류삭`}>
+                    <p className="vs-lines-head">
+                      <Cable size={16} aria-hidden />이 선박의 계류삭 {vl.length}개
+                    </p>
                     {vl.length === 0 && <p className="side-empty">연결된 계류삭이 없습니다.</p>}
                     {vl
                       .slice()
@@ -269,8 +275,8 @@ export function SideNav({
                         />
                       ))}
                     {onOpenVessel && (
-                      <button className="btn-sm" onClick={() => onOpenVessel(v.vesselId)}>
-                        선박 상세
+                      <button className="vs-detail" onClick={() => onOpenVessel(v.vesselId)}>
+                        선박 상세 보기
                       </button>
                     )}
                   </div>

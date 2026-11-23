@@ -153,7 +153,8 @@ public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB·굽기 �
 - **`components/AssistantChat.tsx`** — "AI 대응 가이드" 패널의 메신저형 대화. 질문은 `POST /v1/assistant/messages`로 보내고, 사고 과정·조회 단계·답변은 WebSocket `assistant.*` 프레임(`lib/assistantBus.ts`가 전달)으로 스트리밍 표시합니다. 시연 모드에서는 예시 대화 1건과 안내를 표시합니다.
 - **`components/CountUp.tsx`** — 숫자 변동 460ms 애니메이션(`useCountUp`, `CountUp`). KPI 띠, 해양 실측, 북항 재항 선박 수, 통계 개요에 사용합니다. 기준 문서는 [`docs/docs/operations/ai-assistant.md`](../docs/docs/operations/ai-assistant.md)입니다.
 - **`components/MarinePanel.tsx`** — 오른쪽 열 "부산항 해양 실측" 패널. `GET /v1/port/marine`(국립해양조사원 부산 조위관측소)과 도선 풍속 기준(15 m/s) 상태를 표시합니다. 데이터는 `lib/northPort.ts`의 `useMarine`이 5분마다 조회하고, 시연 모드에서는 "예시" 데이터만 사용합니다. 연동 규칙은 [`docs/docs/operations/port-open-data.md`](../docs/docs/operations/port-open-data.md)가 기준입니다.
-- **`components/PortCallsPanel.tsx`** — "북항 재항 선박" 카드. 장기 계류(72시간 이상), 횡풍 노출, 선석 길이 적합성 배지를 표시합니다.
+- **`components/PortCallsPanel.tsx`** — "북항 재항 선박" 요약 카드. 화물선·점검 필요 척수와 점검 필요 선박 최대 3척만 표시합니다.
+- **`features/PortCallsPage.tsx`** · **`components/PortCallModal.tsx`** — "입출항" 탭(`/calls`, 필터·정렬·최근 24시간 입출항)과 실데이터 선박 상세 모달. 모달의 "접안 등록 · 계류삭 연결"은 `/?register=<호출부호>`로 등록 카드를 엽니다.
 - **`lib/northPort.ts`** — 북항 관제 보조 훅(`useMarine`, `usePortCalls`), 상태 라벨, 횡풍·선석 계산(백엔드 `north_port.py`와 같은 식), 시연 모드 예시 데이터.
 - **`twin/overlays/ControlOverlay.tsx`** — 3D 장면 안의 실데이터 선박(최대 6척, "실데이터 · 센서 없음"), 횡풍 노출 강조, 안벽 선석 길이 띠. 실데이터 선박을 누르면 접안 등록 카드가 열리고, 등록 중에는 볼라드 후보·선택 링을 표시합니다.
 - **`twin/overlays/RealVesselCard.tsx`** · **`lib/realVesselMooring.ts`** — 실데이터 선박을 관리 선박으로 등록하고 고른 볼라드에 계류삭을 연결합니다(빈 계류삭 연결 또는 센서 미연결 계류삭 생성). 운영은 REST, 시연은 `twin/demo.ts`의 메모리 처리. 절차는 [`docs/docs/operations/north-port-control.md`](../docs/docs/operations/north-port-control.md) 7-2절이 기준입니다.

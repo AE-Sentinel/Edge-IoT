@@ -391,13 +391,23 @@ button, input, select, textarea { font-family: inherit; }
   background: var(--canvas); color: var(--ink); text-align: left; cursor: pointer;
 }
 .vs:hover { background: var(--surface-soft); }
-.vs.on { border: 2px solid var(--primary); padding: 11px; }
+.vs-item.on { border: 2px solid var(--primary); border-radius: var(--r-md); background: var(--canvas); overflow: hidden; }
+.vs-item.on > .vs { border: 0; border-radius: 0; padding: 11px 11px 10px; }
 .vs-name { grid-area: name; font-size: 17px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .vs-berth { grid-area: berth; font-size: 14px; color: var(--muted); }
 .vs .st { grid-area: st; }
 .vs-n { grid-area: n; justify-self: end; align-self: center; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.vs-lines { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
-.vs-lines .btn-sm { align-self: flex-start; }
+/* 선택 선박 그룹 안의 계류삭: 카드가 아닌 들여쓴 행. 선박 카드와 모양을 구분함 */
+.vs-lines { display: flex; flex-direction: column; padding: 0 11px 10px 23px; background: var(--surface-soft); border-top: 1px solid var(--hairline); }
+.vs-lines-head { display: flex; align-items: center; gap: 6px; margin: 0 0 0 -12px; padding: 10px 0 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.vs-lines .ln-row { border: 0; border-radius: 0; background: transparent; padding: 8px 0; border-top: 1px solid var(--hairline); }
+.vs-lines .ln-row:first-of-type { border-top: 0; }
+.vs-lines .ln-row:hover { background: var(--canvas); }
+.vs-lines .ln-main { font-size: 15px; }
+.vs-lines .ln-main b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-lines .ln-bollard { flex-shrink: 0; }
+.vs-detail { align-self: flex-start; margin: 8px 0 0 -12px; padding: 4px 0; border: 0; background: none; color: var(--primary); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.vs-detail:hover { text-decoration: underline; }
 
 /* 상태 표시(아이콘 + 글자) */
 .st { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -967,12 +977,21 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* 북항 재항 선박(실데이터) */
-.pc-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
-.pc-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--hairline); }
-.pc-list li:first-child { border-top: 0; }
-.pc-list b { font-size: 16px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
-.pc-register { align-self: flex-start; margin-top: 6px; }
-.pc-meta { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pc-summary { margin: 0; font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pc-summary b { font-weight: 700; }
+.pc-flags { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
+.pc-flag { width: 100%; display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border: 0; border-top: 1px solid var(--hairline); background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.pc-flags li:first-child .pc-flag { border-top: 0; }
+.pc-flag:hover .pc-flag-name { color: var(--primary); }
+.pc-flag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pc-flag-why { flex-shrink: 0; color: var(--caution); font-size: 14px; }
+.pc-source { margin: 0; color: var(--muted); font-size: 14px; }
+.pc-sort { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.pc-tbl tbody tr { cursor: pointer; }
+.pc-tbl tbody tr:hover td { background: var(--surface-soft); }
+.pc-name { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.pc-name:hover { color: var(--primary); }
+.pc-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 
 /* ── AI 대응 가이드 대화 (AssistantChat, 메신저형) ───────────────────────── */
 .msgr { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
@@ -1037,7 +1056,6 @@ button, input, select, textarea { font-family: inherit; }
 /* 북항 관제 보조: 도선 풍속 기준, 재항 선박 표시, 트윈 바람·재생, 관제일지 */
 .np-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 10px; font-size: 14px; color: var(--body); }
 .np-row .pn-sub { margin: 0; flex-basis: 100%; }
-.pc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .twin-wind {
   position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 10px;
   padding: 8px 12px; border-radius: var(--r-md); background: var(--tw-glass); border: 1px solid var(--tw-hair); color: var(--tw-ink);

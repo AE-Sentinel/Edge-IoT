@@ -1,12 +1,9 @@
-import { useState } from "react";
-import { BERTH_LABEL, BERTH_TONE } from "../../lib/northPort";
+import { useEffect, useState } from "react";
 import type { BollardCandidate, MoorResult, RegisterForm } from "../../lib/realVesselMooring";
 import type { PortCallVessel } from "../../lib/types";
 
-const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—";
 
-/** 실데이터(Port-MIS) 선박 카드: 정보 → 관리 선박으로 접안 등록(볼라드 선택) → 결과.
+/** 실데이터(Port-MIS) 선박 접안 등록 카드: 입력(볼라드 선택) → 결과. 선박 정보는 PortCallModal이 먼저 보여 줌.
  *  모달이 아니라 트윈 위에 떠 있어, 등록 중에도 3D 장면의 볼라드를 눌러 고를 수 있음. */
 export function RealVesselCard({
   port,
@@ -33,7 +30,7 @@ export function RealVesselCard({
   onSubmit: (form: RegisterForm) => Promise<MoorResult>;
   onDone: (vesselId: string) => void;
 }) {
-  const [step, setStep] = useState<"info" | "form" | "result">("info");
+  const [step, setStep] = useState<"form" | "result">("form");
   const [name, setName] = useState(port.name);
   const [vesselType, setVesselType] = useState(port.type);
   const [loa, setLoa] = useState(port.loaEstimateM != null ? String(port.loaEstimateM) : "");
@@ -42,10 +39,7 @@ export function RealVesselCard({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<MoorResult | null>(null);
 
-  const startForm = () => {
-    setStep("form");
-    onStartPicking(true);
-  };
+  useEffect(() => onStartPicking(true), []); // eslint-disable-line react-hooks/exhaustive-deps -- once per opened card
 
   const submit = async () => {
     const errs: string[] = [];
@@ -85,34 +79,6 @@ export function RealVesselCard({
           ×
         </button>
       </div>
-
-      {step === "info" && (
-        <>
-          <dl className="twin-reg-kv">
-            <dt>선종 · 국적</dt>
-            <dd>{port.type} · {port.nationality}</dd>
-            <dt>총톤수</dt>
-            <dd>{port.grossTonnage != null ? `${port.grossTonnage.toLocaleString("ko-KR")}톤` : "—"}</dd>
-            <dt>계선시설</dt>
-            <dd>{port.berth}</dd>
-            <dt>입항</dt>
-            <dd>
-              {when(port.arrivedAt)}
-              {port.hoursInPort != null && ` · ${Math.round(port.hoursInPort)}시간 경과`}
-              {port.longStay && <i className="badge badge--CAUTION">장기 계류</i>}
-            </dd>
-            <dt>선석 길이</dt>
-            <dd>
-              <i className={`badge badge--${BERTH_TONE[port.berthCheck.status]}`}>{BERTH_LABEL[port.berthCheck.status]}</i>
-              {port.loaEstimateM != null && ` LOA 약 ${port.loaEstimateM} m(총톤수 추정)`}
-            </dd>
-          </dl>
-          <p className="twin-reg-note">센서가 연결되지 않은 선박입니다. 관리 선박으로 등록하고 볼라드에 계류삭을 연결하면 위험 감시 대상이 됩니다.</p>
-          <button className="btn btn-accent btn-block" onClick={startForm}>
-            관리 선박으로 접안 등록
-          </button>
-        </>
-      )}
 
       {step === "form" && (
         <>
@@ -163,8 +129,8 @@ export function RealVesselCard({
             </div>
           )}
           <div className="twin-reg-actions">
-            <button className="btn btn-ghost" onClick={() => (setStep("info"), onStartPicking(false))} disabled={busy}>
-              이전
+            <button className="btn btn-ghost" onClick={onClose} disabled={busy}>
+              취소
             </button>
             <button className="btn btn-accent" onClick={submit} disabled={busy}>
               {busy ? "등록 중" : "등록·연결"}

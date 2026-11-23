@@ -13,6 +13,7 @@ import { PortScene, type FocusHandle } from "./PortScene";
 import { GuidancePanel, KpiBand, RecentEventsPanel, TwinOverlay } from "./Hud";
 import { MarinePanel } from "../components/MarinePanel";
 import { PortCallsPanel } from "../components/PortCallsPanel";
+import { PortCallModal } from "../components/PortCallModal";
 import { berthCheck, terminalFor, useMarine, usePortCalls } from "../lib/northPort";
 import { ControlOverlay } from "./overlays/ControlOverlay";
 import { RealVesselCard } from "./overlays/RealVesselCard";
@@ -255,22 +256,42 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     () => (realSel ? bollardCandidates(layout.bollards, bollards, lines, realSel.x, realSel.length, BOLLARD_SPACING) : []),
     [realSel, layout.bollards, bollards, lines],
   );
+  // 실데이터 선박을 누르면 정보 모달(portModal) → "접안 등록"을 누르면 등록 카드(realSel, 입력 단계)
+  const [portModal, setPortModal] = useState<ContextPlacement | null>(null);
+  // 트윈에 배치됐으면 그 자리, 아니면(최대 6척 밖) 안벽 중앙 기준
+  const placementOf = (v: PortCallVessel): ContextPlacement => {
+    const placed = layout.contextShips.find((c) => c.port.callSign === v.callSign);
+    if (placed) return placed;
+    const length = v.loaEstimateM ?? 150;
+    return { port: v, x: 0, z: 0, length, beam: length * 0.16, deckY: 10, kind: v.kind };
+  };
   const openReal = (c: ContextPlacement) => {
+    setPortModal(c);
+    setSelectedBollardId(null);
+    if (layout.contextShips.includes(c)) setFocus(quayView(c, ++focusSeq.current));
+  };
+  const openRealFromList = (v: PortCallVessel) => openReal(placementOf(v));
+  const startRegister = (c: ContextPlacement) => {
+    setPortModal(null);
     setRealSel(c);
     setPicked([]);
     setPicking(false);
-    setSelectedBollardId(null);
-    setFocus(quayView(c, ++focusSeq.current));
   };
-  // 카드 목록에서 고른 선박: 트윈에 배치됐으면 그 자리, 아니면(최대 6척 밖) 안벽 중앙 기준
-  const openRealFromList = (v: PortCallVessel) => {
-    const placed = layout.contextShips.find((c) => c.port.callSign === v.callSign);
-    if (placed) return openReal(placed);
-    const length = v.loaEstimateM ?? 150;
-    setRealSel({ port: v, x: 0, z: 0, length, beam: length * 0.16, deckY: 10, kind: v.kind });
-    setPicked([]);
-    setPicking(false);
-  };
+  // 입출항 탭에서 "접안 등록"을 누르면 /?register=<호출부호> 로 넘어와 등록 카드를 바로 엶(한 번 소비)
+  const registerParam = params.get("register");
+  useEffect(() => {
+    if (!registerParam || !portCallsView) return;
+    const v = portCallsView.inPort.find((p) => p.callSign === registerParam);
+    if (v) startRegister(placementOf(v));
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("register");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [registerParam, portCallsView]); // eslint-disable-line react-hooks/exhaustive-deps -- consume once
   const closeReal = () => {
     setRealSel(null);
     setPicking(false);
@@ -363,6 +384,14 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
                 {replayParam && (
                   <ReplayBar entries={replayLog ?? []} index={replayIdx} onIndex={setReplayIdx} onExit={exitReplay} />
                 )}
+                {portModal && !replayParam && (
+                  <PortCallModal
+                    port={portModal.port}
+                    sample={!!portCalls.data?.sample}
+                    onClose={() => setPortModal(null)}
+                    onRegister={() => startRegister(portModal)}
+                  />
+                )}
                 {realSel && !replayParam && (
                   <RealVesselCard
                     key={realSel.port.callSign}
@@ -394,7 +423,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
         <aside className="dash-rail" aria-label="관제 패널">
           <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
           <MarinePanel data={marine.data} error={marine.error} demo={demo} />
-          <PortCallsPanel data={portCallsView} error={portCalls.error} demo={demo} onRegister={replay ? undefined : openRealFromList} />
+          <PortCallsPanel data={portCallsView} error={portCalls.error} demo={demo} onOpen={replay ? undefined : openRealFromList} />
           <RecentEventsPanel
             events={summary?.recentEvents ?? []}
             at={summary?.generatedAt}
