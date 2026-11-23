@@ -30,12 +30,12 @@ def _fake(obs_by_day: dict, tides_by_day: dict, calls: list | None = None):
     return fetch
 
 
-TIDES = {
+TIDES = {  # real API returns extrSe as a string
     "20261124": [
-        {"predcDt": "2026-11-24 09:12", "predcTdlvVl": 118, "extrSe": 1},
-        {"predcDt": "2026-11-24 15:40", "predcTdlvVl": 21, "extrSe": 4},
+        {"predcDt": "2026-11-24 09:12", "predcTdlvVl": 118.0, "extrSe": "1"},
+        {"predcDt": "2026-11-24 15:40", "predcTdlvVl": 21.0, "extrSe": "4"},
     ],
-    "20261125": [{"predcDt": "2026-11-25 03:05", "predcTdlvVl": 125, "extrSe": 1}],
+    "20261125": [{"predcDt": "2026-11-25 03:05", "predcTdlvVl": 125.0, "extrSe": "1"}],
 }
 
 
