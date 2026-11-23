@@ -22,9 +22,10 @@ ws.onclose = (e) => console.error(`closed (code ${e.code}${e.reason ? `, ${e.rea
 ws.onmessage = async (ev) => {
   const text = typeof ev.data === "string" ? ev.data : await ev.data.text();
   const m = JSON.parse(text);
-  if (m.error) return console.error("server error:", m.error);
+  // Anything without MetaData (e.g. an invalid-key notice) is a server message, not a vessel.
+  if (!m.MetaData) return console.error("server message:", text.slice(0, 300));
   messages++;
-  const meta = m.MetaData ?? {};
+  const meta = m.MetaData;
   const s = ships.get(meta.MMSI) ?? { n: 0 };
   s.name = (meta.ShipName ?? s.name ?? "").trim();
   s.lat = meta.latitude;
