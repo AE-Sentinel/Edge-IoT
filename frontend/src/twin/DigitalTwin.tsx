@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Siren } from "lucide-react";
 import { api } from "../lib/api";
-import type { Bollard, LineStatus, LiveData } from "../lib/types";
+import type { Bollard, LineStatus, LiveData, PortLogEntry } from "../lib/types";
 import { VesselDetail } from "../components/VesselDetail";
 import { BollardDetail } from "../components/BollardDetail";
 import { BollardForm } from "../components/BollardForm";
@@ -13,7 +13,9 @@ import { PortScene, type FocusHandle } from "./PortScene";
 import { GuidancePanel, KpiBand, RecentEventsPanel, TwinOverlay } from "./Hud";
 import { MarinePanel } from "../components/MarinePanel";
 import { PortCallsPanel } from "../components/PortCallsPanel";
-import { usePortCalls } from "../lib/usePortCalls";
+import { berthCheck, terminalFor, useMarine, usePortCalls } from "../lib/northPort";
+import { ControlOverlay } from "./overlays/ControlOverlay";
+import { ReplayBar, replayLines, replayState } from "./overlays/ReplayBar";
 import { approachState, computeTwinLayout, BOLLARD_Z, QUAY_TOP } from "./layout";
 
 /** 관제 대시보드(_maestro 구성): KPI 띠 + [3D 트윈 카드 | 오른쪽 열(AI 대응 가이드·계류삭·최근 이벤트)].
@@ -22,6 +24,45 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
   const { lines, vessels, bollards, loaded, error, reload, liveReadings, summary, guidance } = live;
   const [params, setParams] = useSearchParams();
   const portCalls = usePortCalls(demo);
+  const marine = useMarine(demo);
+
+  // 관제일지 재생: ?replay=<from>~<to>. 시연 모드는 기록이 없으므로 재생하지 않음.
+  const replayParam = demo ? null : params.get("replay");
+  const [replayLog, setReplayLog] = useState<PortLogEntry[] | null>(null);
+  const [replayIdx, setReplayIdx] = useState(0);
+  useEffect(() => {
+    setReplayLog(null);
+    if (!replayParam) return;
+    const [from, to] = replayParam.split("~");
+    let alive = true;
+    api
+      .portLog(from, to)
+      .then((r) => {
+        if (!alive) return;
+        const asc = [...r.entries].reverse();
+        setReplayLog(asc);
+        setReplayIdx(Math.max(0, asc.length - 1));
+      })
+      .catch(() => alive && setReplayLog([]));
+    return () => {
+      alive = false;
+    };
+  }, [replayParam]);
+  const replay = useMemo(
+    () => (replayLog?.length ? replayState(replayLog, replayLog[replayIdx].at, portCalls.data?.inPort ?? []) : null),
+    [replayLog, replayIdx, portCalls.data],
+  );
+  const sceneLines = useMemo(() => (replay ? replayLines(lines, replay.risk) : lines), [replay, lines]);
+  const portVessels = replay ? replay.vessels : portCalls.data?.inPort ?? [];
+  const exitReplay = () =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("replay");
+        return next;
+      },
+      { replace: true },
+    );
   const selectedVesselId = params.get("vessel");
   const setSelectedVesselId = useCallback(
     (id: string | null) =>
@@ -80,11 +121,13 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
       bollards
         .map((b) => `${b.bollardId}:${b.berthId}:${b.positionM}`)
         .sort()
-        .join("|"),
-    [vessels, lines, bollards],
+        .join("|") +
+      "#" +
+      portVessels.map((v) => `${v.callSign}:${v.loaEstimateM}:${v.longStay}`).join("|"),
+    [vessels, lines, bollards, portVessels],
   );
   const layout = useMemo(
-    () => computeTwinLayout(vessels, lines, bollards),
+    () => computeTwinLayout(vessels, lines, bollards, portVessels),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [layoutKey],
   );
@@ -237,7 +280,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
               <>
                 <PortScene
                   layout={layout}
-                  lines={lines}
+                  lines={sceneLines}
                   selectedVesselId={selectedVesselId}
                   selectedBollardId={selectedBollardId}
                   nowSec={nowSec}
@@ -250,8 +293,13 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
                     setSelectedLineId(null);
                   }}
                   onClearSelection={() => setSelectedVesselId(null)}
-                />
-                <TwinOverlay lines={lines} layout={layout} demo={demo} onSelectLine={openLine} />
+                >
+                  <ControlOverlay layout={layout} marine={marine.data} portCalls={portCalls.data} />
+                </PortScene>
+                <TwinOverlay lines={sceneLines} layout={layout} demo={demo} marine={marine.data} onSelectLine={openLine} />
+                {replayParam && (
+                  <ReplayBar entries={replayLog ?? []} index={replayIdx} onIndex={setReplayIdx} onExit={exitReplay} />
+                )}
               </>
             )}
             {error && <div className="twin-error">데이터 로드 오류: {error}</div>}
@@ -260,7 +308,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
 
         <aside className="dash-rail" aria-label="관제 패널">
           <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
-          <MarinePanel demo={demo} />
+          <MarinePanel data={marine.data} error={marine.error} demo={demo} />
           <PortCallsPanel data={portCalls.data} error={portCalls.error} demo={demo} />
           <RecentEventsPanel
             events={summary?.recentEvents ?? []}
@@ -275,6 +323,12 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
         <VesselDetail
           vessel={detailVessel}
           lines={lines}
+          berth={berthCheck(
+            detailVessel.lengthOverallM,
+            layout.ships.find((s) => s.vessel.vesselId === detailVessel.vesselId)?.beam ??
+              (detailVessel.lengthOverallM ? detailVessel.lengthOverallM * 0.16 : null),
+            terminalFor(detailVessel.berthId, portCalls.data?.terminals ?? [])?.berthM,
+          )}
           onClose={() => setDetailVesselId(null)}
           onOpenLine={(l) => {
             setDetailVesselId(null);

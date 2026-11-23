@@ -1,4 +1,5 @@
-import type { LineStatus, RiskLevel, Vessel, VesselStatus } from "../lib/types";
+import { BERTH_LABEL, BERTH_TONE } from "../lib/northPort";
+import type { BerthCheck, LineStatus, RiskLevel, Vessel, VesselStatus } from "../lib/types";
 import { effectiveRisk, isLineMonitoringActive } from "../twin/palette";
 
 const RISK_COLOR: Record<RiskLevel, string> = {
@@ -20,11 +21,14 @@ export function VesselDetail({
   lines,
   onClose,
   onOpenLine,
+  berth,
 }: {
   vessel: Vessel;
   lines: LineStatus[];
   onClose: () => void;
   onOpenLine: (line: LineStatus) => void;
+  /** 선석 길이 적합성(LOA + 1.5B). 선석 제원이 없으면 UNKNOWN. */
+  berth?: BerthCheck;
 }) {
   const vlines = lines.filter((l) => l.vesselId === vessel.vesselId);
 
@@ -61,6 +65,15 @@ export function VesselDetail({
                 <span>선석 (Berth)</span>
                 <b>{vessel.berthId || "–"}</b>
               </div>
+              {berth && (
+                <div title="도선중단 기준 6): 선석 길이가 LOA + 1.5B 미만이면 도선 중단 가능. 선석 길이는 부두 길이÷선석 수 평균">
+                  <span>선석 길이 적합성</span>
+                  <b>
+                    <i className={`badge badge--${BERTH_TONE[berth.status]}`}>{BERTH_LABEL[berth.status]}</i>
+                    {berth.requiredM != null && ` 필요 ${berth.requiredM} m · 선석 ${berth.berthM} m`}
+                  </b>
+                </div>
+              )}
               <div>
                 <span>위도</span>
                 <b>{vessel.lat != null ? vessel.lat.toFixed(4) : "–"}</b>

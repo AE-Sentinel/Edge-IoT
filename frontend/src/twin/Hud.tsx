@@ -6,9 +6,11 @@ import type {
   GuidanceSnapshot,
   LineStatus,
   LiveSensorReading,
+  MarineContext,
   RiskLevel,
   Vessel,
 } from "../lib/types";
+import { compass, PILOTAGE_LABEL, PILOTAGE_SCOPE_NOTE, PILOTAGE_TONE } from "../lib/northPort";
 import { AssistantChat } from "../components/AssistantChat";
 import { Panel } from "../components/Panel";
 import { RiskStatus } from "../components/RiskStatus";
@@ -179,11 +181,13 @@ export function TwinOverlay({
   lines,
   layout,
   demo,
+  marine,
   onSelectLine,
 }: {
   lines: LineStatus[];
   layout: TwinLayout;
   demo: boolean;
+  marine?: MarineContext | null;
   onSelectLine: (line: LineStatus) => void;
 }) {
   const now = new Date();
@@ -193,6 +197,31 @@ export function TwinOverlay({
   );
   return (
     <div className="twin-hud">
+      {marine && marine.windSpeedMs != null && (
+        <section className="twin-wind" aria-label="바람과 도선 풍속 기준" title={PILOTAGE_SCOPE_NOTE}>
+          {marine.windDirDeg != null && (
+            <svg width="36" height="36" viewBox="-18 -18 36 36" aria-hidden>
+              <circle r="16" fill="none" stroke="currentColor" strokeOpacity="0.35" />
+              <text y="-8" textAnchor="middle" fontSize="8" fill="currentColor">N</text>
+              {/* 바람이 불어 가는 방향(불어오는 방향 + 180°) */}
+              <g transform={`rotate(${marine.windDirDeg + 180})`}>
+                <path d="M0 -11 L5 4 L0 1 L-5 4 Z" fill="currentColor" />
+              </g>
+            </svg>
+          )}
+          <div>
+            <b>
+              {marine.windDirDeg != null && `${compass(marine.windDirDeg)}풍 `}
+              {marine.windSpeedMs.toFixed(1)} m/s
+            </b>
+            <span>
+              순간 {marine.gustMs?.toFixed(1) ?? "—"} · 도선 기준 {marine.pilotage.limitMs}{" "}
+              <i className={`badge badge--${PILOTAGE_TONE[marine.pilotage.status]}`}>{PILOTAGE_LABEL[marine.pilotage.status]}</i>
+              {demo && " · 예시"}
+            </span>
+          </div>
+        </section>
+      )}
       {danger && (
         <section className="twin-banner" role="alert">
           <Siren size={22} aria-hidden className="twin-banner-icon" />

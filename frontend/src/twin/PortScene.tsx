@@ -1,4 +1,4 @@
-import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Html, Line, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
@@ -53,7 +53,7 @@ import { SkylinePanorama } from "./models/SkylinePanorama";
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /** Daylight factor shared by every environment component (0 = 밤, 1 = 낮). */
-const DayCtx = createContext(0);
+export const DayCtx = createContext(0);
 
 /** Deterministic PRNG — layout decoration must not shuffle between renders. */
 function rng(seed: number): () => number {
@@ -82,7 +82,7 @@ function getGlowTexture(): THREE.Texture {
   return glowTex;
 }
 
-function Glow({
+export function Glow({
   position,
   color,
   scale = 12,
@@ -525,7 +525,7 @@ function SelectionRing({ radius }: { radius: number }) {
   );
 }
 
-function ShipTag({
+export function ShipTag({
   y,
   name,
   sub,
@@ -1035,6 +1035,8 @@ export interface PortSceneProps {
   onSelectLine: (line: LineStatus) => void;
   onSelectBollard: (bollardId: string) => void;
   onClearSelection: () => void;
+  /** 장면 안에 함께 그릴 오버레이(실데이터 선박·바람·선석 점검). DayCtx 안에서 렌더링됨. */
+  children?: ReactNode;
 }
 
 export function PortScene({
@@ -1049,6 +1051,7 @@ export function PortScene({
   onSelectLine,
   onSelectBollard,
   onClearSelection,
+  children,
 }: PortSceneProps) {
   // 현재 시각 → 일광 계수 (30초마다 갱신; 전환 구간에서도 스텝이 ~1% 미만)
   const [day, setDay] = useState(() => daylightFactor(hourOverride ?? hourOf(new Date())));
@@ -1184,6 +1187,7 @@ export function PortScene({
         minPolarAngle={0.12}
       />
       <CameraRig focus={focus} />
+      {children}
       </DayCtx.Provider>
     </Canvas>
   );

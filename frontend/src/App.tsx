@@ -1,3 +1,4 @@
+import { ControlLog } from "./features/ControlLog";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Login } from "./auth/Login";
 import { RequireAuth } from "./auth/RequireAuth";
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/stats" element={<Statistics />} />
           <Route path="/report" element={<Report />} />
+          <Route path="/log" element={<ControlLog />} />
           <Route path="/events" element={<EventsHistory />} />
           <Route path="/recipients" element={<SmsRecipientsManage />} />
           <Route path="/settings" element={<SettingsManage />} />
