@@ -1,8 +1,16 @@
 import type { MarineContext } from "../lib/types";
 import { compass, PILOTAGE_LABEL, PILOTAGE_SCOPE_NOTE, PILOTAGE_TONE } from "../lib/northPort";
 import { Panel } from "./Panel";
+import { CountUp } from "./CountUp";
 
-const fmt = (v: number | null, unit: string, digits = 1) => (v == null ? "—" : `${v.toFixed(digits)} ${unit}`);
+const fmt = (v: number | null, unit: string, digits = 1) =>
+  v == null ? (
+    "—"
+  ) : (
+    <>
+      <CountUp value={v} digits={digits} /> {unit}
+    </>
+  );
 const hhmm = (iso: string) =>
   new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 const TREND = { RISING: "↑ 상승", FALLING: "↓ 하강", STEADY: "→ 정체" } as const;
@@ -41,7 +49,13 @@ export function MarinePanel({ data, error, demo }: { data: MarineContext | null;
             <div>
               <span>다음 {data.nextTide?.type === "HIGH" ? "고조" : "저조"}</span>
               <b>
-                {data.nextTide ? `${hhmm(data.nextTide.at)} · ${fmt(data.nextTide.levelCm, "cm", 0)}` : "—"}
+                {data.nextTide ? (
+                  <>
+                    {hhmm(data.nextTide.at)} · {fmt(data.nextTide.levelCm, "cm", 0)}
+                  </>
+                ) : (
+                  "—"
+                )}
               </b>
             </div>
             <div>

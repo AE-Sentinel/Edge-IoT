@@ -12,6 +12,7 @@ import type {
 } from "../lib/types";
 import { compass, PILOTAGE_LABEL, PILOTAGE_SCOPE_NOTE, PILOTAGE_TONE } from "../lib/northPort";
 import { AssistantChat } from "../components/AssistantChat";
+import { CountUp } from "../components/CountUp";
 import { Panel } from "../components/Panel";
 import { RiskStatus } from "../components/RiskStatus";
 import { WORKFLOW_LABEL } from "../features/EventDetail";
@@ -153,7 +154,7 @@ export function KpiBand({ vessels, lines }: { vessels: Vessel[]; lines: LineStat
       <div className="kpi">
         <span className="klabel">선박</span>
         <b className="kval">
-          {berthed + approaching}
+          <CountUp value={berthed + approaching} />
           <small>척</small>
         </b>
         <span className="ksub">
@@ -166,7 +167,7 @@ export function KpiBand({ vessels, lines }: { vessels: Vessel[]; lines: LineStat
             <RiskStatus risk={k} label={`계류삭 ${RISK_LABEL[k]}`} />
           </span>
           <b className="kval" style={counts[k] > 0 && k !== "NORMAL" ? { color: riskVar(k) } : undefined}>
-            {counts[k]}
+            <CountUp value={counts[k]} />
             <small>개</small>
           </b>
           <span className="ksub">{sub[k]}</span>

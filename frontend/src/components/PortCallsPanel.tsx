@@ -1,6 +1,7 @@
 import type { PortCalls, PortCallVessel } from "../lib/types";
 import { BERTH_LABEL, BERTH_TONE } from "../lib/northPort";
 import { Panel } from "./Panel";
+import { CountUp } from "./CountUp";
 
 const SHOWN = 8;
 const when = (iso: string | null) =>
@@ -30,8 +31,14 @@ export function PortCallsPanel({ data, error, demo }: { data: PortCalls | null; 
       {data && list.length > 0 && (
         <>
           <p className="pn-sub">
-            {data.sample ? "예시 데이터(시연 모드) · 실데이터 아님" : "실데이터 · 해양수산부 Port-MIS 입출항 신고"} · 화물선 {list.length}척
-            {longStay > 0 && ` · 장기 계류 ${longStay}척`} · 최근 24시간 입항 {arrivals} · 출항 {departures}
+            {data.sample ? "예시 데이터(시연 모드) · 실데이터 아님" : "실데이터 · 해양수산부 Port-MIS 입출항 신고"} · 화물선 <CountUp value={list.length} />척
+            {longStay > 0 && (
+              <>
+                {" "}
+                · 장기 계류 <CountUp value={longStay} />척
+              </>
+            )}{" "}
+            · 최근 24시간 입항 <CountUp value={arrivals} /> · 출항 <CountUp value={departures} />
             {data.stale && " · 최신 조회 실패로 직전 값 표시"}
           </p>
           <ul className="pc-list">
