@@ -12,6 +12,8 @@ import { LineForm } from "../components/LineForm";
 import { PortScene, type FocusHandle } from "./PortScene";
 import { GuidancePanel, KpiBand, RecentEventsPanel, TwinOverlay } from "./Hud";
 import { MarinePanel } from "../components/MarinePanel";
+import { PortCallsPanel } from "../components/PortCallsPanel";
+import { usePortCalls } from "../lib/usePortCalls";
 import { approachState, computeTwinLayout, BOLLARD_Z, QUAY_TOP } from "./layout";
 
 /** 관제 대시보드(_maestro 구성): KPI 띠 + [3D 트윈 카드 | 오른쪽 열(AI 대응 가이드·계류삭·최근 이벤트)].
@@ -19,6 +21,7 @@ import { approachState, computeTwinLayout, BOLLARD_Z, QUAY_TOP } from "./layout"
 export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boolean }) {
   const { lines, vessels, bollards, loaded, error, reload, liveReadings, summary, guidance } = live;
   const [params, setParams] = useSearchParams();
+  const portCalls = usePortCalls(demo);
   const selectedVesselId = params.get("vessel");
   const setSelectedVesselId = useCallback(
     (id: string | null) =>
@@ -258,6 +261,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
         <aside className="dash-rail" aria-label="관제 패널">
           <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
           <MarinePanel demo={demo} />
+          <PortCallsPanel data={portCalls.data} error={portCalls.error} demo={demo} />
           <RecentEventsPanel
             events={summary?.recentEvents ?? []}
             at={summary?.generatedAt}
