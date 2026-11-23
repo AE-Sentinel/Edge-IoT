@@ -122,12 +122,13 @@ src/
                   #   palette, daylight, demo, port 윈도 피처,
                   #   people(작업자 시뮬레이션), Workers
   twin/models/    # 실사화 형상: QuayFixtures, MooringRig, QuaySurface,
-                  #   StsCrane, Backdrop, ShipGlb(선박 GLB), City, SkylinePanorama
+                  #   StsCrane, Backdrop, ShipGlb(선박 GLB), ShipMarkings(선명·흘수 표시),
+                  #   hullShape(선체 단면), City, SkylinePanorama
   lib/            # api, types, config, amplify, useWebSocket, acoustic,
                   #   theme(밝은·어두운 화면), stats(통계 집계), useAbnormalEvents
-scripts/blender/  # ships.py(선박 GLB 생성), build-ships.sh(생성·meshopt 압축),
+scripts/blender/  # ships.py(선박 GLB·굽기 아틀라스 생성), build-ships.sh(생성·meshopt·WebP 변환),
                   #   city_assets.py(파사드·원경 띠)
-public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB, credits.html)  wireframes/(screens 캡처)  tests/
+public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB·굽기 아틀라스, credits.html)  wireframes/(screens 캡처)  tests/
 ```
 
 ## 주요 컴포넌트
@@ -136,7 +137,8 @@ public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB, credits.h
   야드·부산항대교, 낮/밤 셰이더, 위험반경·비콘, 클릭 상호작용(선박/볼라드/계류삭).
 - **`twin/models/`** — 북항 실사화 형상: 볼라드·방충재(`QuayFixtures`), 계류 연결부·센서 장비
   (`MooringRig`), PBR 안벽 표면(`QuaySurface`), STS 크레인(`StsCrane`), 사장교·산지(`Backdrop`),
-  선종별 Blender 생성 선박 GLB(`ShipGlb`, 생성 스크립트 `scripts/blender/ships.py`),
+  선종별 Blender 생성 선박 GLB와 AO·웨더링 굽기 아틀라스(`ShipGlb`, 생성 스크립트 `scripts/blender/ships.py`),
+  선명·IMO·흘수 눈금·만재흘수선 디칼(`ShipMarkings`), 회전 레이더와 야간 항해등,
   CC0 파사드 도시 블록과 밤 창문(`City`), CC BY-SA 사진 원경 띠(`SkylinePanorama`).
   치수, 에셋 출처, 교체 절차는 [`docs/docs/architecture/twin-photoreal-assets.md`](../docs/docs/architecture/twin-photoreal-assets.md)가 기준입니다.
 - **`twin/people.ts`** — 안벽 작업자 배회·위험 반경 대피 시뮬레이션(three/react 의존 없음).
