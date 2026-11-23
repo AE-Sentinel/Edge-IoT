@@ -436,6 +436,81 @@ Resources:
             Input: '{"sensorStatus":"TIMEOUT_SWEEP"}'
 
   # -------------------------------------------------------------------------
+  # Conversational AI guidance (POST /v1/assistant/messages -> async invoke)
+  # Claude Opus 5.5 on Bedrock; answers stream over the WebSocket API.
+  # -------------------------------------------------------------------------
+  AnthropicSdkLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub "${AWS::StackName}-anthropic-sdk"
+      ContentUri: ../../application-api/layers/anthropic
+      CompatibleRuntimes: [python3.13]
+      CompatibleArchitectures: [arm64]
+    Metadata:
+      BuildMethod: python3.13
+      BuildArchitecture: arm64
+
+  # Audit log + conversation history (pk=conv#<id>, sk=<time>#<requestId>) and
+  # per-user in-flight lock (pk=lock#<sub>). Items expire via TTL (90 days).
+  AssistantTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-assistant"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+
+  AssistantFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-assistant"
+      CodeUri: ../../application-api/src
+      Handler: handlers.assistant.handler
+      Timeout: 150  # shorter than the 180 s lock, so a crashed run's lock self-expires
+      MemorySize: 512
+      Layers: [!Ref AnthropicSdkLayer]
+      Environment:
+        Variables:
+          ASSISTANT_TABLE: !Ref AssistantTable
+          ASSISTANT_MODEL_ID: anthropic.claude-opus-5-5
+          ASSISTANT_FALLBACK_MODEL_ID: anthropic.claude-opus-5
+          KNOWLEDGE_BASE_ID: !Ref KnowledgeBaseId
+          WEBSOCKET_ENDPOINT: !Sub "https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${WebSocketStageName}"
+          DATA_GO_KR_KEY_PARAM: /ae-sentinel/data-go-kr-service-key
+          KHOA_STATION: DT_0005
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref LinesTable }
+        - DynamoDBReadPolicy: { TableName: !Ref EventsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref VesselsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref BollardsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref AssistantTable }
+        - SSMParameterReadPolicy:
+            ParameterName: ae-sentinel/data-go-kr-service-key
+        - Statement:
+            - Sid: ClaudeInvoke
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-opus-5-5"
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-opus-5"
+                - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.anthropic.claude-opus-5*"
+            - Sid: ManualSearch
+              Effect: Allow
+              Action: bedrock:Retrieve
+              Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:knowledge-base/*"
+            - Sid: WebSocketPush
+              Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*"
+
+  # -------------------------------------------------------------------------
   # Lambda: REST API router (all /v1 routes)
   # -------------------------------------------------------------------------
   RestFunction:
@@ -453,9 +528,13 @@ Resources:
           # GET /v1/port/marine: KHOA open data (data.go.kr Decoding key as SecureString)
           DATA_GO_KR_KEY_PARAM: /ae-sentinel/data-go-kr-service-key
           KHOA_STATION: DT_0005
+          ASSISTANT_FUNCTION_NAME: !Ref AssistantFunction
+          ASSISTANT_TABLE: !Ref AssistantTable
       Policies:
         - SSMParameterReadPolicy:
             ParameterName: ae-sentinel/data-go-kr-service-key
+        - DynamoDBCrudPolicy: { TableName: !Ref AssistantTable }
+        - LambdaInvokePolicy: { FunctionName: !Ref AssistantFunction }
         - DynamoDBCrudPolicy: { TableName: !Ref LinesTable }
         - DynamoDBCrudPolicy: { TableName: !Ref EventsTable }
         - DynamoDBCrudPolicy: { TableName: !Ref AlertsTable }
@@ -526,8 +605,16 @@ Resources:
       Handler: handlers.websocket.handler
       Timeout: 10
       MemorySize: 128
+      Environment:
+        Variables:
+          WEBSOCKET_ENDPOINT: !Sub "https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${WebSocketStageName}"
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref ConnectionsTable }
+        - Statement:
+            - Sid: WhoamiReply
+              Effect: Allow
+              Action: execute-api:ManageConnections
+              Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WebSocketApi}/*"
 
   # -------------------------------------------------------------------------
   # HTTP API (REST /v1)  -- WARNING: no authorizer yet (see README/notes)
@@ -583,9 +670,17 @@ Resources:
       RouteKey: "$disconnect"
       Target: !Sub "integrations/${WsIntegration}"
 
+  # Client sends {"action":"whoami"}; WebSocketFunction replies {"type":"ws.hello","connectionId":...}
+  WsWhoamiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WebSocketApi
+      RouteKey: "whoami"
+      Target: !Sub "integrations/${WsIntegration}"
+
   WsStage:
     Type: AWS::ApiGatewayV2::Stage
-    DependsOn: [WsConnectRoute, WsDisconnectRoute]
+    DependsOn: [WsConnectRoute, WsDisconnectRoute, WsWhoamiRoute]
     Properties:
       ApiId: !Ref WebSocketApi
       StageName: !Ref WebSocketStageName
