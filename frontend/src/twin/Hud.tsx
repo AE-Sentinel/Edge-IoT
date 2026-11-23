@@ -1,3 +1,4 @@
+import { Skel } from "../components/Skeleton";
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
 import { Siren } from "lucide-react";
@@ -135,7 +136,7 @@ export function LineRow({
 }
 
 /** KPI 띠: 큰 숫자 + 단위. 3D 화면 위가 아니라 본문 맨 위에 배치. */
-export function KpiBand({ vessels, lines }: { vessels: Vessel[]; lines: LineStatus[] }) {
+export function KpiBand({ vessels, lines, loading = false }: { vessels: Vessel[]; lines: LineStatus[]; loading?: boolean }) {
   const counts = useMemo(() => {
     const c: Record<RiskLevel, number> = { NORMAL: 0, CAUTION: 0, DANGER: 0 };
     for (const l of lines) if (isLineMonitoringActive(l)) c[effectiveRisk(l)] += 1;
@@ -150,27 +151,40 @@ export function KpiBand({ vessels, lines }: { vessels: Vessel[]; lines: LineStat
     DANGER: counts.DANGER > 0 ? "위험 반경 밖 대피 유도" : "해당 없음",
   };
   return (
-    <section className="kpis" aria-label="현황 요약" data-guide="risk-summary">
+    <section className="kpis" aria-label="현황 요약" aria-busy={loading} data-guide="risk-summary">
+      {loading && <span className="sr-only" role="status">현황 요약 불러오는 중</span>}
       <div className="kpi">
         <span className="klabel">선박</span>
-        <b className="kval">
-          <CountUp value={berthed + approaching} />
-          <small>척</small>
-        </b>
-        <span className="ksub">
-          접안 {berthed} · 접근 {approaching}
-        </span>
+        {loading ? (
+          <KpiSkel />
+        ) : (
+          <>
+            <b className="kval">
+              <CountUp value={berthed + approaching} />
+              <small>척</small>
+            </b>
+            <span className="ksub">
+              접안 {berthed} · 접근 {approaching}
+            </span>
+          </>
+        )}
       </div>
       {(["NORMAL", "CAUTION", "DANGER"] as RiskLevel[]).map((k) => (
         <div key={k} className={`kpi ${k !== "NORMAL" && counts[k] > 0 ? `kpi--${k}` : ""}`}>
           <span className="klabel">
             <RiskStatus risk={k} label={`계류삭 ${RISK_LABEL[k]}`} />
           </span>
-          <b className="kval" style={counts[k] > 0 && k !== "NORMAL" ? { color: riskVar(k) } : undefined}>
-            <CountUp value={counts[k]} />
-            <small>개</small>
-          </b>
-          <span className="ksub">{sub[k]}</span>
+          {loading ? (
+            <KpiSkel />
+          ) : (
+            <>
+              <b className="kval" style={counts[k] > 0 && k !== "NORMAL" ? { color: riskVar(k) } : undefined}>
+                <CountUp value={counts[k]} />
+                <small>개</small>
+              </b>
+              <span className="ksub">{sub[k]}</span>
+            </>
+          )}
         </div>
       ))}
     </section>
@@ -315,6 +329,16 @@ export function GuidancePanel({
     </Panel>
   );
 }
+
+/** KPI 칸의 값·보조 문구 자리(첫 조회 전). 칸 높이를 실제 값과 맞춤. */
+const KpiSkel = () => (
+  <>
+    <span className="kval">
+      <Skel w={72} h={34} />
+    </span>
+    <Skel w="58%" />
+  </>
+);
 
 /** 최근 이벤트(대시보드 요약 API의 최신 5건). */
 export function RecentEventsPanel({

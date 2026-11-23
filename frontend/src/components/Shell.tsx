@@ -16,6 +16,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { Skeleton } from "./Skeleton";
 import type { Bollard, LineStatus, LiveSensorReading, RealtimeConnectionState, Vessel } from "../lib/types";
 import { useTheme } from "../lib/theme";
 import { effectiveRisk, isLineMonitoringActive, STATUS_LABEL, worstRisk } from "../twin/palette";
@@ -212,6 +213,7 @@ export function SideNav({
   onSelectLine,
   onOpenVessel,
   foot,
+  loading = false,
 }: {
   home: string;
   vessels: Vessel[];
@@ -222,6 +224,8 @@ export function SideNav({
   onSelectLine?: (vesselId: string, lineId: string) => void;
   onOpenVessel?: (vesselId: string) => void;
   foot?: ReactNode;
+  /** 첫 조회 전: 선박 카드 스켈레톤 표시(빈 목록 안내 대신). */
+  loading?: boolean;
 }) {
   const location = useLocation();
   const [params] = useSearchParams();
@@ -239,8 +243,9 @@ export function SideNav({
         전체 현황
       </NavLink>
       <nav className="vessels" aria-label="선박 선택" data-guide="control-list">
-        <h2>선박 {list.length}척</h2>
-        {list.length === 0 && <p className="side-empty">등록된 선박이 없습니다. 선박 관리에서 등록하십시오.</p>}
+        <h2>{loading ? "선박" : `선박 ${list.length}척`}</h2>
+        {loading && <Skeleton variant="cards" label="선박 목록 불러오는 중" />}
+        {!loading && list.length === 0 && <p className="side-empty">등록된 선박이 없습니다. 선박 관리에서 등록하십시오.</p>}
         <ol>
           {list.map((v) => {
             const vl = byVessel.get(v.vesselId) ?? [];

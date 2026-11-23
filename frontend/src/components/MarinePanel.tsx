@@ -1,6 +1,7 @@
 import type { MarineContext } from "../lib/types";
 import { compass, PILOTAGE_LABEL, PILOTAGE_SCOPE_NOTE, PILOTAGE_TONE } from "../lib/northPort";
 import { Panel } from "./Panel";
+import { Skeleton } from "./Skeleton";
 import { CountUp } from "./CountUp";
 
 const fmt = (v: number | null, unit: string, digits = 1) =>
@@ -25,6 +26,7 @@ export function MarinePanel({ data, error, demo }: { data: MarineContext | null;
       loading={!demo && !data && !error}
       error={!data ? error : null}
       guide="marine"
+      skeleton={<Skeleton variant="tiles" />}
     >
       {data && (
         <>

@@ -14,6 +14,7 @@ import { GuidancePanel, KpiBand, RecentEventsPanel, TwinOverlay } from "./Hud";
 import { MarinePanel } from "../components/MarinePanel";
 import { PortCallsPanel } from "../components/PortCallsPanel";
 import { PortCallModal } from "../components/PortCallModal";
+import { Skel } from "../components/Skeleton";
 import { berthCheck, terminalFor, useMarine, usePortCalls } from "../lib/northPort";
 import { ControlOverlay } from "./overlays/ControlOverlay";
 import { RealVesselCard } from "./overlays/RealVesselCard";
@@ -317,7 +318,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
 
   return (
     <div className="dash">
-      <KpiBand vessels={vessels} lines={lines} />
+      <KpiBand vessels={vessels} lines={lines} loading={!loaded} />
       <div className="dash-grid">
         <section className="card twin-card" aria-label="부산항 디지털 트윈">
           <div className="twin-head">
@@ -346,8 +347,9 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
           </div>
           <div className="twin-stage">
             {!loaded ? (
-              <div className="center twin-wait">
-                <div className="spin" />
+              <div className="twin-wait" role="status" aria-busy>
+                <Skel w="100%" h="100%" r={0} />
+                <span className="sr-only">디지털 트윈 불러오는 중</span>
               </div>
             ) : (
               <>
@@ -420,8 +422,10 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
           </div>
         </section>
 
-        <aside className="dash-rail" aria-label="관제 패널">
+        <aside className="dash-rail" aria-label="AI 대응 가이드">
           <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
+        </aside>
+        <div className="dash-row" role="region" aria-label="해양·입출항·이벤트">
           <MarinePanel data={marine.data} error={marine.error} demo={demo} />
           <PortCallsPanel data={portCallsView} error={portCalls.error} demo={demo} onOpen={replay ? undefined : openRealFromList} />
           <RecentEventsPanel
@@ -430,7 +434,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
             demo={demo}
             onOpen={setEventId}
           />
-        </aside>
+        </div>
       </div>
 
       {detailVessel && (

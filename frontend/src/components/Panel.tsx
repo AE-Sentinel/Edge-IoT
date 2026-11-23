@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
+import { Skeleton } from "./Skeleton";
 
 const hhmm = (iso: string) =>
   new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
-/** 패널 공통 틀: 제목, 데이터 기준 시각, 보조 동작, 로딩·빈 상태·오류. */
+/** 패널 공통 틀: 제목, 데이터 기준 시각, 보조 동작, 로딩(스켈레톤)·빈 상태·오류. */
 export function Panel({
   title,
   at,
@@ -14,6 +15,7 @@ export function Panel({
   empty,
   className = "",
   guide,
+  skeleton,
   children,
 }: {
   title: ReactNode;
@@ -24,6 +26,8 @@ export function Panel({
   empty?: string | false;
   className?: string;
   guide?: string;
+  /** 로딩 중 표시할 스켈레톤. 실제 콘텐츠 배치에 맞춤. 없으면 목록 행 3개. */
+  skeleton?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -42,11 +46,7 @@ export function Panel({
         </p>
       )}
       {loading ? (
-        <div className="pn-skel" aria-hidden>
-          <i />
-          <i />
-          <i />
-        </div>
+        skeleton ?? <Skeleton />
       ) : empty ? (
         <p className="pn-empty">{empty}</p>
       ) : (

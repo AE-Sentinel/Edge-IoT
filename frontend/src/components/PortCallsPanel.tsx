@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import type { PortCalls, PortCallVessel } from "../lib/types";
 import { BERTH_LABEL } from "../lib/northPort";
 import { Panel } from "./Panel";
+import { Skeleton } from "./Skeleton";
 import { CountUp } from "./CountUp";
 
 const ATTENTION_SHOWN = 3;
@@ -44,6 +45,7 @@ export function PortCallsPanel({
       empty={data?.inPort.length === 0 && "재항 중인 화물선이 없습니다."}
       actions={!demo && <NavLink to="/calls" className="pn-link">전체 보기</NavLink>}
       guide="port-calls"
+      skeleton={<Skeleton variant="summary" />}
     >
       {data && list.length > 0 && (
         <>

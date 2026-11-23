@@ -51,7 +51,7 @@
 
 화면 틀은 상단바(로고, 선석 토글, 대시보드·통계·리포트·이벤트 탭, 실시간 연결 상태, 사용 가이드, 화면 테마, 로그아웃), 왼쪽 사이드바(전체 현황, 선박 목록, 관리 메뉴), 본문으로 구성됩니다.
 
-대시보드 본문은 맨 위 KPI 띠(선박 수, 계류삭 정상·주의·위험 수), 왼쪽 3D 트윈 카드, 오른쪽 열(AI 대응 가이드, 부산항 해양 실측, 최근 이벤트)입니다. 계류삭 목록은 왼쪽 사이드바에서 선택한 선박 아래에 펼쳐지며, 계류삭을 누르면 상세 창이 열립니다. 3D 장면의 낮/밤은 현재 시각을 따르고, 화면 테마(밝은·어두운)는 장면 위 HUD와 패널에만 적용됩니다. 3D 장면 위에는 위험 경보 배너(상단), 범례·조작 힌트(왼쪽 아래), 시계(오른쪽 아래)만 표시합니다.
+대시보드 본문은 맨 위 KPI 띠(선박 수, 계류삭 정상·주의·위험 수), 왼쪽 3D 트윈 카드, 오른쪽 AI 대응 가이드(트윈과 같은 높이), 트윈 아래 가로 3칸(부산항 해양 실측, 북항 재항 선박, 최근 이벤트)입니다. 첫 조회 전에는 각 자리에 스켈레톤을 표시합니다. 계류삭 목록은 왼쪽 사이드바에서 선택한 선박 아래에 펼쳐지며, 계류삭을 누르면 상세 창이 열립니다. 3D 장면의 낮/밤은 현재 시각을 따르고, 화면 테마(밝은·어두운)는 장면 위 HUD와 패널에만 적용됩니다. 3D 장면 위에는 위험 경보 배너(상단), 범례·조작 힌트(왼쪽 아래), 시계(오른쪽 아래)만 표시합니다.
 
 선택 선박은 주소 `?vessel=<vesselId>`로 공유합니다. 사이드바 선박 목록, 선석 토글, 3D 장면 클릭이 같은 값을 사용하고, 값이 바뀌면 카메라가 해당 선박의 계류삭 시점으로 이동합니다.
 
@@ -147,12 +147,13 @@ public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB·굽기 �
 - **`twin/people.ts`** — 안벽 작업자 배회·위험 반경 대피 시뮬레이션(three/react 의존 없음).
 - **`twin/Workers.tsx`** — 작업자 클레이 인형 InstancedMesh 표시와 집결지 마커.
 - **`twin/SceneFx.tsx`** — 장면 전체의 태양 그림자(타깃 추종 그림자 범위)와 GTAO 주변광 차폐. 불투명 조명 재질만 그림자·AO에 참여하고, 하늘·바다·글로·위험 반경·클릭 영역은 AO 뒤에 그립니다. 느린 PC에서는 AO, 그림자 순서로 자동으로 끕니다. 기준은 [`twin-photoreal-assets.md`](../docs/docs/architecture/twin-photoreal-assets.md) 9절입니다.
-- **`twin/DigitalTwin.tsx`** — 대시보드 구성(KPI 띠 + 3D 트윈 카드 + 오른쪽 열), 선택/포커스 카메라(선박 선택 시 안벽
+- **`twin/DigitalTwin.tsx`** — 대시보드 구성(KPI 띠 + 3D 트윈 카드 + AI 대응 가이드 + 트윈 아래 가로 3칸), 선택/포커스 카메라(선박 선택 시 안벽
   쪽에서 계류삭을 정면으로 보는 시점), 상세 슬라이드오버 오케스트레이션.
-- **`twin/Hud.tsx`** — 3D 장면 위 오버레이(경보 배너·범례·시계)와 오른쪽 열 패널(KPI 띠, AI 대응 가이드, 최근 이벤트)과 계류삭 행(`LineRow`, 사이드바에서 재사용).
+- **`twin/Hud.tsx`** — 3D 장면 위 오버레이(경보 배너·범례·시계)와 대시보드 패널(KPI 띠, AI 대응 가이드, 최근 이벤트)과 계류삭 행(`LineRow`, 사이드바에서 재사용).
 - **`components/AssistantChat.tsx`** — "AI 대응 가이드" 패널의 메신저형 대화. 질문은 `POST /v1/assistant/messages`로 보내고, 사고 과정·조회 단계·답변은 WebSocket `assistant.*` 프레임(`lib/assistantBus.ts`가 전달)으로 스트리밍 표시합니다. 시연 모드에서는 예시 대화 1건과 안내를 표시합니다.
 - **`components/CountUp.tsx`** — 숫자 변동 460ms 애니메이션(`useCountUp`, `CountUp`). KPI 띠, 해양 실측, 북항 재항 선박 수, 통계 개요에 사용합니다. 기준 문서는 [`docs/docs/operations/ai-assistant.md`](../docs/docs/operations/ai-assistant.md)입니다.
-- **`components/MarinePanel.tsx`** — 오른쪽 열 "부산항 해양 실측" 패널. `GET /v1/port/marine`(국립해양조사원 부산 조위관측소)과 도선 풍속 기준(15 m/s) 상태를 표시합니다. 데이터는 `lib/northPort.ts`의 `useMarine`이 5분마다 조회하고, 시연 모드에서는 "예시" 데이터만 사용합니다. 연동 규칙은 [`docs/docs/operations/port-open-data.md`](../docs/docs/operations/port-open-data.md)가 기준입니다.
+- **`components/MarinePanel.tsx`** — 트윈 아래 "부산항 해양 실측" 패널.
+- **`components/Skeleton.tsx`** — 로딩 스켈레톤(`Skel` 블록, `Skeleton` 묶음: rows·tiles·summary·table·cards). `Panel`의 `skeleton` 속성으로 패널별 모양을 지정합니다. 기준은 [`docs/docs/architecture/design.md`](../docs/docs/architecture/design.md) 7-3절입니다. `GET /v1/port/marine`(국립해양조사원 부산 조위관측소)과 도선 풍속 기준(15 m/s) 상태를 표시합니다. 데이터는 `lib/northPort.ts`의 `useMarine`이 5분마다 조회하고, 시연 모드에서는 "예시" 데이터만 사용합니다. 연동 규칙은 [`docs/docs/operations/port-open-data.md`](../docs/docs/operations/port-open-data.md)가 기준입니다.
 - **`components/PortCallsPanel.tsx`** — "북항 재항 선박" 요약 카드. 화물선·점검 필요 척수와 점검 필요 선박 최대 3척만 표시합니다.
 - **`features/PortCallsPage.tsx`** · **`components/PortCallModal.tsx`** — "입출항" 탭(`/calls`, 필터·정렬·최근 24시간 입출항)과 실데이터 선박 상세 모달. 모달의 "접안 등록 · 계류삭 연결"은 `/?register=<호출부호>`로 등록 카드를 엽니다.
 - **`lib/northPort.ts`** — 북항 관제 보조 훅(`useMarine`, `usePortCalls`), 상태 라벨, 횡풍·선석 계산(백엔드 `north_port.py`와 같은 식), 시연 모드 예시 데이터.

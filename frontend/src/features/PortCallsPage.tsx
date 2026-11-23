@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { CountUp } from "../components/CountUp";
 import { Panel } from "../components/Panel";
+import { Skeleton } from "../components/Skeleton";
 import { PortCallModal, when } from "../components/PortCallModal";
 import { BERTH_LABEL, BERTH_TONE, usePortCalls } from "../lib/northPort";
 import { isRegistered } from "../lib/realVesselMooring";
@@ -81,6 +82,7 @@ export function PortCallsPage() {
         }
         at={data?.fetchedAt}
         loading={!data && !error}
+        skeleton={<Skeleton variant="table" cols={8} count={6} />}
         error={!data ? error : null}
         empty={!!data && rows.length === 0 && "조건에 맞는 선박이 없습니다."}
       >

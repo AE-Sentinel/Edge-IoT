@@ -361,6 +361,7 @@ export function AppLayout() {
             lines={lines}
             bollards={bollards}
             liveReadings={liveReadings}
+            loading={!loaded}
             onSelect={selectVessel}
             onSelectLine={(vesselId, lineId) =>
               navigate(`/?vessel=${encodeURIComponent(vesselId)}&line=${encodeURIComponent(lineId)}`)

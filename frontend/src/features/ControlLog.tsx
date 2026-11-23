@@ -4,6 +4,7 @@ import { Download, Play } from "lucide-react";
 import { api } from "../lib/api";
 import type { PortLog, PortLogEntry, PortLogKind } from "../lib/types";
 import { Panel } from "../components/Panel";
+import { Skeleton } from "../components/Skeleton";
 
 const PERIODS = [
   { hours: 24, label: "24시간" },
@@ -104,6 +105,7 @@ export function ControlLog() {
         title={`기록 ${shown.length}건`}
         at={log?.generatedAt}
         loading={!log && !error}
+        skeleton={<Skeleton variant="table" count={8} />}
         error={error}
         empty={!!log && shown.length === 0 && "기간 안에 기록이 없습니다."}
         actions={

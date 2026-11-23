@@ -455,8 +455,18 @@ button, input, select, textarea { font-family: inherit; }
 .pn-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .pn-error { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 16px; color: var(--danger); }
 .pn-empty { margin: 0; padding: 20px 0; text-align: center; font-size: 16px; color: var(--muted); }
-.pn-skel { display: flex; flex-direction: column; gap: 8px; }
-.pn-skel i { display: block; height: 56px; border-radius: var(--r-sm); background: var(--skeleton); }
+/* 스켈레톤(넉터 앱 Skeleton 이식): 콘텐츠 자리에 회색 블록. opacity만 1 ↔ 0.35, 700ms씩 */
+.skel { display: block; flex: none; max-width: 100%; border-radius: var(--r-xs, 6px); background: var(--skeleton); animation: skel-pulse 1.4s ease-in-out infinite; }
+@keyframes skel-pulse { 50% { opacity: 0.35; } }
+.skel-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.skel-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hairline); }
+.skel-group--rows .skel-row:first-of-type, .skel-group--summary .skel-row:first-of-type { border-top: 0; }
+.skel-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.skel-trow { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 16px; padding: 12px 0; border-top: 1px solid var(--hairline); }
+.skel-trow:first-of-type { border-top: 0; }
+.skel-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--canvas); }
+.skel-group--cards { gap: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .pn-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pn-sub { margin: 0; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pn-title { font-size: 18px; font-weight: 700; line-height: 1.4; }
@@ -480,7 +490,7 @@ button, input, select, textarea { font-family: inherit; }
 
 /* ══ 대시보드: [3D 트윈 카드 | 오른쪽 열] ════════════════════════════════ */
 .dash { padding-bottom: 24px; }
-.dash-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(360px, 1fr); gap: 16px; align-items: start; }
+.dash-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(360px, 1fr); gap: 16px; }
 .twin-card { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .twin-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .twin-head h2 { font-size: 20px; }
@@ -491,8 +501,13 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: var(--r-md); overflow: hidden; background: var(--tw-bg);
 }
 .twin-stage canvas { display: block; }
-.twin-wait { height: 100%; }
-.dash-rail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.twin-wait { position: absolute; inset: 0; }
+.dash-rail { display: flex; flex-direction: column; min-width: 0; contain: size; }
+.dash-rail > .pn-guide { flex: 1; min-height: 0; overflow-y: auto; }
+.dash-rail .pn-guide > .pn-body { flex: 1; min-height: 0; }
+.dash-rail .msgr { flex: 1; min-height: 0; }
+.dash-rail .msgr-thread { flex: 1; min-height: 120px; max-height: none; }
+.dash-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .pn-lines .ln-list { display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
 
 /* 계류삭 행 */
@@ -528,6 +543,8 @@ button, input, select, textarea { font-family: inherit; }
 
 @media (max-width: 1279px) {
   .dash-grid { grid-template-columns: 1fr; }
+  .dash-rail { contain: none; }
+  .dash-rail .msgr-thread { max-height: 440px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 743px) {
@@ -865,7 +882,7 @@ button, input, select, textarea { font-family: inherit; }
 .period-dates { display: inline-flex; align-items: center; gap: 8px; }
 .period-text { font-size: 14px; color: var(--muted); }
 .stats { display: flex; flex-direction: column; gap: 16px; }
-.is-loading { opacity: 0.5; }
+.is-loading { animation: skel-pulse 1.4s ease-in-out infinite; pointer-events: none; }
 .stats h2, .report h2 { font-size: 20px; margin-bottom: 12px; }
 .ov-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .ov { display: flex; flex-direction: column; gap: 4px; padding-right: 16px; border-right: 1px solid var(--hairline-soft); }
@@ -959,7 +976,7 @@ button, input, select, textarea { font-family: inherit; }
   .content { padding: 0; }
   .page { padding: 0; max-width: none; }
   .report { border: 0; padding: 0; box-shadow: none; }
-  .is-loading { opacity: 1; }
+  .is-loading { animation: none; }
   .link-btn { color: var(--ink); text-decoration: none; }
 }
 
@@ -1050,7 +1067,7 @@ button, input, select, textarea { font-family: inherit; }
 .msgr-send { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--r-sm); background: var(--primary); color: #fff; cursor: pointer; }
 .msgr-send:disabled { background: var(--surface-soft); color: var(--muted); cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
-  .typing i, .spin, .think-body, .think-chev { animation: none; transition: none; }
+  .typing i, .spin, .think-body, .think-chev, .skel, .is-loading { animation: none; transition: none; }
 }
 
 /* 북항 관제 보조: 도선 풍속 기준, 재항 선박 표시, 트윈 바람·재생, 관제일지 */
