@@ -1,0 +1,74 @@
+# 부산항 공개 데이터 연동
+
+> **요약** (기준일 2026-11-24)
+>
+> - 대시보드 오른쪽 열의 "부산항 해양 실측" 패널은 국립해양조사원 부산 조위관측소(`DT_0005`)의 실측 조위, 바람, 유속, 수온과 다음 고조·저조를 표시합니다.
+> - 백엔드 `GET /v1/port/marine`이 공공데이터포털 API 2종을 호출하고 Lambda 컨테이너 메모리에 5분간 캐시합니다.
+> - 인증키는 SSM SecureString `/ae-sentinel/data-go-kr-service-key`에만 보관합니다.
+> - 홋줄 장력과 센서 값은 시연 데이터입니다. 실데이터에는 화면에 출처를 함께 표시합니다.
+>
+> **다음 작업**: 2단계 AIS 선박 위치(aisstream.io) 수신 범위 테스트, 3단계 선박입출항 현황 연동
+
+## 1. 연동 단계
+
+| 단계 | 데이터 | 출처 | 상태 |
+|---|---|---|---|
+| 1 | 조위, 풍향·풍속, 최대순간풍속, 기온, 기압, 수온, 유향·유속, 다음 고조·저조 | 국립해양조사원(공공데이터포털) | 코드 구현 완료, 인증키 등록 대기 |
+| 2 | 선박 실시간 위치(AIS) | aisstream.io | 미착수 |
+| 3 | 선박 입출항 기록 | 해양수산부 선박입출항 현황(공공데이터포털) | 미착수 |
+
+부산항 선석 배정 현황은 공개 API를 찾지 못했습니다. 공공데이터포털에는 울산항과 인천항 자료만 있습니다. 선석 배정은 내부 접안 API(`/v1/vessels/{vesselId}/berthing`)로 관리합니다.
+
+## 2. 1단계 사용 API
+
+| 항목 | 조위관측소 최신 관측데이터 | 조석예보(고, 저조) |
+|---|---|---|
+| 공공데이터포털 ID | [15155508](https://www.data.go.kr/data/15155508/openapi.do) | [15156018](https://www.data.go.kr/data/15156018/openapi.do) |
+| 엔드포인트 | `https://apis.data.go.kr/1192136/dtRecent/GetDTRecentApiService` | `https://apis.data.go.kr/1192136/tideFcstHghLw/GetTideFcstHghLwApiService` |
+| 요청 파라미터 | `obsCode=DT_0005`, `reqDate=yyyyMMdd`, `min=10`, `numOfRows=300`, `type=json` | `obsCode=DT_0005`, `reqDate=yyyyMMdd`, `type=json` |
+| 사용 필드 | `obsrvnDt`, `bscTdlvHgt`(cm), `wspd`, `wndrct`, `maxMmntWspd`, `artmp`, `atmpr`, `wtem`, `crsp`, `crdir` | `predcDt`, `predcTdlvVl`(cm), `extrSe`(1 오전 고조, 2 오전 저조, 3 오후 고조, 4 오후 저조) |
+| 개발 계정 한도 | 일 10,000건 | 일 10,000건 |
+
+관측소 코드 `DT_0005`(부산)는 외부 조회 사이트의 표기로 확인했습니다. 인증키 등록 후 첫 호출에서 `obsvtrNm` 값이 "부산"인지 확인하십시오. 관측소를 바꾸려면 REST 함수 환경 변수 `KHOA_STATION`을 수정하십시오.
+
+## 3. 처리 규칙
+
+| 항목 | 규칙 |
+|---|---|
+| 최신 관측값 | 오늘 관측 목록에서 현재 시각 이전의 가장 늦은 값. 자정 직후 목록이 비면 전날 목록 사용 |
+| 조위 추세 | 30분 이상 이전의 마지막 값과 비교해 +2cm 초과 상승, -2cm 미만 하강, 그 사이 정체 |
+| 다음 고조·저조 | 오늘 예보에서 현재 이후 첫 극치. 없으면 다음 날 예보 사용 |
+| 결측 값 | 숫자로 변환되지 않는 값(`-`, 빈 값)은 `null`로 반환하고 화면에는 "—"로 표시 |
+| 캐시 | Lambda 컨테이너 메모리 5분. 화면도 5분마다 다시 조회 |
+| 상류 실패 | 직전 값이 있으면 `stale: true`로 반환하고 화면에 "최신 조회 실패로 직전 값 표시"를 표시. 직전 값이 없으면 503 `MARINE_UNAVAILABLE` |
+| 시연 모드(`/demo`) | 조회하지 않음. 패널에 안내 문구만 표시 |
+
+코드 위치는 `backend/application-api/src/clients/khoa_client.py`, `backend/application-api/src/services/marine_service.py`, `frontend/src/components/MarinePanel.tsx`입니다. 단위 테스트는 `backend/application-api/tests/test_marine_context.py`입니다.
+
+## 4. 인증키 등록 절차
+
+1. [공공데이터포털](https://www.data.go.kr)에 로그인하고 2절의 API 2종에 각각 활용신청을 하십시오. 개발 계정은 보통 자동 승인됩니다.
+2. 마이페이지의 "일반 인증키(Decoding)" 값을 복사하십시오. 코드가 키를 URL 인코딩하므로 Encoding 키를 넣으면 이중 인코딩으로 인증 오류(코드 30)가 발생합니다.
+3. 아래 명령으로 SSM SecureString을 만드십시오. 키 값은 git, 문서, 채팅에 남기지 마십시오.
+
+```bash
+aws ssm put-parameter --profile ae-sentinel-v2 --region ap-northeast-2 \
+  --name /ae-sentinel/data-go-kr-service-key --type SecureString --overwrite \
+  --value '<Decoding 키>'
+```
+
+4. 스택을 재배포하십시오. 절차는 [AWS Application 스택 가이드](aws-application-account-guide.md) 6절을 따르고, `AlertEmail` 파라미터를 반드시 함께 전달하십시오.
+5. 키를 교체한 경우 REST 함수가 키를 컨테이너당 1회만 읽으므로, 새 키는 새 컨테이너부터 적용됩니다. 즉시 적용하려면 함수 환경 변수를 바꾸지 말고 재배포하십시오.
+
+## 5. 확인 방법
+
+```bash
+# 로그인 토큰으로 호출 (Cognito ID 토큰)
+curl -s -H "Authorization: Bearer $ID_TOKEN" "$API_BASE/v1/port/marine" | jq '{station, observedAt, tideCm, tideTrend, windSpeedMs, nextTide, stale}'
+```
+
+| 응답 | 의미와 조치 |
+|---|---|
+| 200, `stale: false` | 정상 |
+| 200, `stale: true` | 상류 호출 실패 후 직전 값 반환. CloudWatch 로그의 `marine context fetch failed` 원인 확인 |
+| 503 `MARINE_UNAVAILABLE` | 인증키 미등록·오류 또는 공공데이터포털 장애. 로그에 `resultCode=30`이면 Decoding 키 여부 확인, `22`면 일일 한도 초과 |

@@ -181,6 +181,26 @@ export interface SmsRecipient {
   updatedAt: string;
 }
 
+/** GET /v1/port/marine: 국립해양조사원 부산 조위관측소 실측(서버 5분 캐시). 결측 항목은 null. */
+export interface MarineContext {
+  source: "KHOA";
+  station: { code: string; name: string | null; lat: number | null; lon: number | null };
+  observedAt: string;
+  tideCm: number | null;
+  tideTrend: "RISING" | "FALLING" | "STEADY" | null;
+  windSpeedMs: number | null;
+  windDirDeg: number | null;
+  gustMs: number | null;
+  airTempC: number | null;
+  pressureHpa: number | null;
+  waterTempC: number | null;
+  currentSpeedMs: number | null;
+  currentDirDeg: number | null;
+  nextTide: { type: "HIGH" | "LOW"; at: string; levelCm: number | null } | null;
+  fetchedAt: string;
+  stale: boolean;
+}
+
 export interface DashboardSummary {
   totalLines: number;
   riskCounts: Record<RiskLevel, number>;
