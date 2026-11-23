@@ -272,7 +272,6 @@ button, input, select, textarea { font-family: inherit; }
 .vessel-lines {
   background: var(--canvas);
   border: 1px solid var(--hairline);
-  border-left: 3px solid var(--hairline);
   border-radius: var(--r-md);
   margin: 4px 0 12px 20px;
   padding: 12px 16px 14px;
@@ -373,10 +372,10 @@ button, input, select, textarea { font-family: inherit; }
 }
 .side-link {
   display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px;
-  border-radius: var(--r-md); font-size: 17px; font-weight: 700; color: var(--ink); text-decoration: none !important;
+  border-radius: var(--r-sm); font-size: 17px; font-weight: 700; color: var(--ink); text-decoration: none !important;
 }
 .side-link:hover { background: var(--surface-soft); }
-.side-link.on { background: var(--primary-subtle); box-shadow: inset 3px 0 0 var(--primary); }
+.side-link.on { background: var(--surface-soft); color: var(--primary); }
 .side h2 { margin: 0 0 8px 12px; font-size: 15px; font-weight: 600; color: var(--muted); }
 .side-empty, .side-note { margin: 8px 12px 0; font-size: 14px; color: var(--muted); }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); }
@@ -397,6 +396,8 @@ button, input, select, textarea { font-family: inherit; }
 .vs-berth { grid-area: berth; font-size: 14px; color: var(--muted); }
 .vs .st { grid-area: st; }
 .vs-n { grid-area: n; justify-self: end; align-self: center; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vs-lines { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+.vs-lines .btn-sm { align-self: flex-start; }
 
 /* 상태 표시(아이콘 + 글자) */
 .st { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -750,8 +751,8 @@ button, input, select, textarea { font-family: inherit; }
 .guide-tooltip h2 { margin-top: 12px; font-size: 19px; line-height: 1.35; }
 .guide-tooltip > p { margin: 8px 0 0; color: var(--body); font-size: 14px; line-height: 1.65; }
 .guide-tip {
-  margin-top: 12px; padding: 9px 11px; border-left: 3px solid var(--primary);
-  border-radius: 0 8px 8px 0; background: var(--surface-soft); color: var(--body);
+  margin-top: 12px; padding: 9px 11px;
+  border-radius: var(--r-sm); background: var(--surface-soft); color: var(--body);
   font-size: 14px; line-height: 1.55;
 }
 .guide-progress { display: flex; align-items: center; gap: 4px; margin-top: 16px; }
@@ -825,7 +826,6 @@ button, input, select, textarea { font-family: inherit; }
 .guidance-card {
   padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--caution) 45%, var(--hairline));
-  border-left: 4px solid var(--caution);
   border-radius: 12px;
   background: color-mix(in srgb, var(--caution) 6%, var(--canvas));
 }

@@ -359,7 +359,13 @@ export function AppLayout() {
             home="/"
             vessels={vessels}
             lines={lines}
+            bollards={bollards}
+            liveReadings={liveReadings}
             onSelect={selectVessel}
+            onSelectLine={(vesselId, lineId) =>
+              navigate(`/?vessel=${encodeURIComponent(vesselId)}&line=${encodeURIComponent(lineId)}`)
+            }
+            onOpenVessel={(vesselId) => navigate(`/?vessel=${encodeURIComponent(vesselId)}&detail=1`)}
             foot={
               <>
                 <h2>관리</h2>

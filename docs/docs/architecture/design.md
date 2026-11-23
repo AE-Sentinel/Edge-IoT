@@ -112,6 +112,7 @@ WCAG 2.x 계산값입니다. 계산 스크립트는 이 문서 작성 때 실행
 |---|---|---|
 | 상단바: 로고 | AES 클레이 로고 `public/aes-logo.svg`(높이 30px, 743px 이하 26px, 로그인 52px). 글자 대체 텍스트 "AE-Sentinel" | `components/Shell.tsx` `Shell`, `auth/Login.tsx` |
 | 브라우저 탭 아이콘 | 같은 로고를 정사각형 viewBox 가운데에 둔 `public/favicon.svg` | `index.html` |
+| 강조 표현 | 왼쪽 막대·한쪽만 둥근 모서리(반달형) 사용 금지. 선택은 회색 배경과 보라 글자, 경고 카드는 균일한 1px 테두리(2026-11-24 사용자 결정) | `styles.css` |
 | 상단바: 메뉴 버튼 | 743px 이하에서만 표시, 사이드바 서랍 열기·닫기 | `components/Shell.tsx` `Shell` |
 | 건물 토글(상태·현재 전력 목록) | 선석 토글(선석·선박·위험 단계·계류삭 수 목록). 선택하면 해당 선박으로 이동 | `BerthToggle` |
 | 운영·전력 분석·시뮬레이션 탭 | 대시보드·통계·리포트·이벤트 탭 | `MainTabs` |
@@ -122,7 +123,7 @@ WCAG 2.x 계산값입니다. 계산 스크립트는 이 문서 작성 때 실행
 | KPI 4칸 | KPI 띠: 선박(척), 계류삭 정상·주의·위험(개) | `twin/Hud.tsx` `KpiBand` |
 | 왼쪽 열: 3D 트윈 + 도구 줄 | 3D 트윈 카드 + 도구 줄(테스트 경보, 볼라드 추가) | `twin/DigitalTwin.tsx` |
 | 오른쪽 열 맨 위: AI 운영 도우미 | AI 대응 가이드(최근 주의·위험 경보의 RAG 가이드) | `GuidancePanel` |
-| 이상 감지·추천 패널 | 계류삭 현황(선택 선박 또는 전체를 위험 순서로), 최근 이벤트 5건 | `LinesPanel`, `RecentEventsPanel` |
+| 이상 감지·추천 패널 | 최근 이벤트 5건. 계류삭은 사이드바 선택 선박 아래에 위험 순서로 펼침(별도 카드 없음, 2026-11-24 사용자 결정) | `RecentEventsPanel`, `SideNav` + `LineRow` |
 | 743px 이하 메뉴 서랍 | 같음 | `.side.open` |
 
 | 너비 | 배치 |

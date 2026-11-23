@@ -10,7 +10,7 @@ import { EventDetail } from "../features/EventDetail";
 import { LineDetail } from "../features/LineDetail";
 import { LineForm } from "../components/LineForm";
 import { PortScene, type FocusHandle } from "./PortScene";
-import { GuidancePanel, KpiBand, LinesPanel, RecentEventsPanel, TwinOverlay } from "./Hud";
+import { GuidancePanel, KpiBand, RecentEventsPanel, TwinOverlay } from "./Hud";
 import { MarinePanel } from "../components/MarinePanel";
 import { approachState, computeTwinLayout, BOLLARD_Z, QUAY_TOP } from "./layout";
 
@@ -134,6 +134,24 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
   // Any line click opens its live status window (works in demo + live).
   const openLine = useCallback((line: LineStatus) => setSelectedLineId(line.lineId), []);
 
+  // 사이드바(대시보드 밖)의 계류삭·선박 상세 요청은 주소 ?line= / ?detail=1 로 전달된 뒤 한 번 소비함
+  const lineParam = params.get("line");
+  const detailParam = params.get("detail");
+  useEffect(() => {
+    if (!lineParam && !detailParam) return;
+    if (lineParam) setSelectedLineId(lineParam);
+    if (detailParam && selectedVesselId) setDetailVesselId(selectedVesselId);
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("line");
+        next.delete("detail");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [lineParam, detailParam, selectedVesselId, setParams]);
+
   const runTestAlert = useCallback(async () => {
     setTesting(true);
     try {
@@ -188,7 +206,9 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
               <h2>부산항 디지털 트윈</h2>
               <p>
                 {selectedVessel
-                  ? `${selectedVessel.berthId || "–"} 선석 · ${selectedVessel.name}`
+                  ? [`${selectedVessel.berthId || "–"} 선석 · ${selectedVessel.name}`, approachSub(selectedVessel.vesselId)]
+                      .filter(Boolean)
+                      .join(" · ")
                   : "선박을 고르면 해당 계류삭으로 화면이 이동합니다."}
               </p>
             </div>
@@ -238,15 +258,6 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
         <aside className="dash-rail" aria-label="관제 패널">
           <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
           <MarinePanel demo={demo} />
-          <LinesPanel
-            lines={lines}
-            liveReadings={liveReadings}
-            layout={layout}
-            vessel={selectedVessel}
-            vesselSub={selectedVessel?.status === "APPROACHING" ? approachSub(selectedVessel.vesselId) : null}
-            onSelectLine={openLine}
-            onOpenVessel={setDetailVesselId}
-          />
           <RecentEventsPanel
             events={summary?.recentEvents ?? []}
             at={summary?.generatedAt}

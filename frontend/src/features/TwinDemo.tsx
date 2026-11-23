@@ -18,7 +18,20 @@ export function TwinDemo() {
           <ThemeButton />
         </>
       }
-      side={<SideNav home="/demo" vessels={live.vessels} lines={live.lines} onSelect={select} />}
+      side={
+        <SideNav
+          home="/demo"
+          vessels={live.vessels}
+          lines={live.lines}
+          bollards={live.bollards}
+          liveReadings={live.liveReadings}
+          onSelect={select}
+          onSelectLine={(vesselId, lineId) =>
+            navigate(`/demo?vessel=${encodeURIComponent(vesselId)}&line=${encodeURIComponent(lineId)}`)
+          }
+          onOpenVessel={(vesselId) => navigate(`/demo?vessel=${encodeURIComponent(vesselId)}&detail=1`)}
+        />
+      }
     >
       <DigitalTwin live={live} demo />
     </Shell>

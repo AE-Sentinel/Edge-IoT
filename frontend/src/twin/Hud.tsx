@@ -60,7 +60,7 @@ function ControlHint({ part, extra, label }: { part: "left" | "wheel"; extra?: s
   );
 }
 
-const sortLines = (a: LineStatus, b: LineStatus) =>
+export const sortLines = (a: LineStatus, b: LineStatus) =>
   Number(isLineMonitoringActive(b)) - Number(isLineMonitoringActive(a)) ||
   RISK_ORDER[effectiveRisk(b)] - RISK_ORDER[effectiveRisk(a)] ||
   b.riskScore - a.riskScore;
@@ -292,56 +292,6 @@ export function GuidancePanel({
 }
 
 /** 계류삭 현황: 선박을 고르면 그 선박의 계류삭, 아니면 전체를 위험 순서로 표시. */
-export function LinesPanel({
-  lines,
-  liveReadings,
-  layout,
-  vessel,
-  vesselSub,
-  onSelectLine,
-  onOpenVessel,
-}: {
-  lines: LineStatus[];
-  liveReadings: Record<string, LiveSensorReading>;
-  layout: TwinLayout;
-  vessel: Vessel | null;
-  vesselSub?: string | null;
-  onSelectLine: (line: LineStatus) => void;
-  onOpenVessel: (vesselId: string) => void;
-}) {
-  const shown = useMemo(
-    () => (vessel ? lines.filter((l) => l.vesselId === vessel.vesselId) : lines).slice().sort(sortLines),
-    [lines, vessel],
-  );
-  return (
-    <Panel
-      title={vessel ? `계류삭 · ${vessel.name}` : "계류삭 현황"}
-      className="pn-lines"
-      actions={
-        vessel && (
-          <button className="btn-sm" onClick={() => onOpenVessel(vessel.vesselId)}>
-            선박 상세
-          </button>
-        )
-      }
-      empty={shown.length === 0 && (vessel ? "이 선박에 연결된 계류삭이 없습니다." : "등록된 계류삭이 없습니다.")}
-    >
-      {vesselSub && <p className="pn-sub">{vesselSub}</p>}
-      <div className="ln-list">
-        {shown.map((l) => (
-          <LineRow
-            key={l.lineId}
-            line={l}
-            reading={liveReadings[l.lineId]}
-            bollardId={layout.bollardByLine[l.lineId]}
-            onClick={() => onSelectLine(l)}
-          />
-        ))}
-      </div>
-    </Panel>
-  );
-}
-
 /** 최근 이벤트(대시보드 요약 API의 최신 5건). */
 export function RecentEventsPanel({
   events,

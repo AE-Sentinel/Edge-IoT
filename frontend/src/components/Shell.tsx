@@ -13,10 +13,11 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import type { LineStatus, RealtimeConnectionState, Vessel } from "../lib/types";
+import type { Bollard, LineStatus, LiveSensorReading, RealtimeConnectionState, Vessel } from "../lib/types";
 import { useTheme } from "../lib/theme";
 import { effectiveRisk, isLineMonitoringActive, STATUS_LABEL, worstRisk } from "../twin/palette";
 import { RiskStatus } from "./RiskStatus";
+import { LineRow, sortLines } from "../twin/Hud";
 
 /* 화면 틀(_maestro 구성): 상단바(로고, 선석 토글, 탭, 오른쪽 도구) + 왼쪽 사이드바(전체 현황, 선박 목록, 관리 메뉴) + 본문
    - 743px 이하: 사이드바는 메뉴 버튼으로 여는 서랍 */
@@ -200,13 +201,21 @@ export function SideNav({
   home,
   vessels,
   lines,
+  bollards = [],
+  liveReadings = {},
   onSelect,
+  onSelectLine,
+  onOpenVessel,
   foot,
 }: {
   home: string;
   vessels: Vessel[];
   lines: LineStatus[];
+  bollards?: Bollard[];
+  liveReadings?: Record<string, LiveSensorReading>;
   onSelect: (vesselId: string) => void;
+  onSelectLine?: (vesselId: string, lineId: string) => void;
+  onOpenVessel?: (vesselId: string) => void;
   foot?: ReactNode;
 }) {
   const location = useLocation();
@@ -217,6 +226,7 @@ export function SideNav({
   const departed = vessels.filter((v) => v.status === "DEPARTED");
   const loose = lines.filter((l) => !l.vesselId).length;
   const overview = location.pathname === home && !selected;
+  const bollardLabel = useMemo(() => new Map(bollards.map((b) => [b.bollardId, b.label || b.bollardId])), [bollards]);
   return (
     <>
       <NavLink className={overview ? "side-link on" : "side-link"} to={home} end aria-current={overview ? "page" : undefined}>
@@ -241,6 +251,28 @@ export function SideNav({
                   <RiskStatus risk={st.risk} active={st.active} />
                   <span className="vs-n">계류삭 {vl.length}</span>
                 </button>
+                {on && (
+                  <div className="vs-lines">
+                    {vl.length === 0 && <p className="side-empty">연결된 계류삭이 없습니다.</p>}
+                    {vl
+                      .slice()
+                      .sort(sortLines)
+                      .map((l) => (
+                        <LineRow
+                          key={l.lineId}
+                          line={l}
+                          reading={liveReadings[l.lineId]}
+                          bollardId={l.bollardId ? bollardLabel.get(l.bollardId) ?? l.bollardId : undefined}
+                          onClick={() => onSelectLine?.(v.vesselId, l.lineId)}
+                        />
+                      ))}
+                    {onOpenVessel && (
+                      <button className="btn-sm" onClick={() => onOpenVessel(v.vesselId)}>
+                        선박 상세
+                      </button>
+                    )}
+                  </div>
+                )}
               </li>
             );
           })}
