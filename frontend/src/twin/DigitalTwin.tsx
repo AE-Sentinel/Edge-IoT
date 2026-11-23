@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Siren } from "lucide-react";
 import { api } from "../lib/api";
-import type { Bollard, LineStatus, LiveData, MooringOps, PortLogEntry } from "../lib/types";
+import type { Bollard, LineStatus, LiveData, MooringOps, PortCallVessel, PortLogEntry } from "../lib/types";
 import { VesselDetail } from "../components/VesselDetail";
 import { BollardDetail } from "../components/BollardDetail";
 import { BollardForm } from "../components/BollardForm";
@@ -262,6 +262,15 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     setSelectedBollardId(null);
     setFocus(quayView(c, ++focusSeq.current));
   };
+  // 카드 목록에서 고른 선박: 트윈에 배치됐으면 그 자리, 아니면(최대 6척 밖) 안벽 중앙 기준
+  const openRealFromList = (v: PortCallVessel) => {
+    const placed = layout.contextShips.find((c) => c.port.callSign === v.callSign);
+    if (placed) return openReal(placed);
+    const length = v.loaEstimateM ?? 150;
+    setRealSel({ port: v, x: 0, z: 0, length, beam: length * 0.16, deckY: 10, kind: v.kind });
+    setPicked([]);
+    setPicking(false);
+  };
   const closeReal = () => {
     setRealSel(null);
     setPicking(false);
@@ -385,7 +394,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
         <aside className="dash-rail" aria-label="관제 패널">
           <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
           <MarinePanel data={marine.data} error={marine.error} demo={demo} />
-          <PortCallsPanel data={portCallsView} error={portCalls.error} demo={demo} />
+          <PortCallsPanel data={portCallsView} error={portCalls.error} demo={demo} onRegister={replay ? undefined : openRealFromList} />
           <RecentEventsPanel
             events={summary?.recentEvents ?? []}
             at={summary?.generatedAt}
