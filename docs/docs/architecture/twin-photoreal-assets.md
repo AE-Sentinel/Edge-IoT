@@ -80,6 +80,43 @@
 
 **3-5. 안벽 작업자 시뮬레이션은 볼라드 중심 반경 1.6 m를 피합니다.** 게이트웨이 상자와 경광등이 이 반경 안에 들어가도록 2026-11-24에 1.2 m에서 1.6 m로 넓혔습니다.
 
+## 4. 환경 표현
+
+**4-1. 낮 하늘은 CC0 하늘 사진을, 밤 하늘은 기존 그라디언트를 사용합니다.** 일광 계수(`daylight.ts`, 0 = 밤, 1 = 낮)에 비례해 두 하늘을 혼합합니다.
+
+| 항목 | 적용 |
+|---|---|
+| 낮 하늘 | `public/twin/env/sky_4k.jpg`(등장방형) 위쪽 반구, 태양 방위를 장면 태양에 맞춰 0.257 rad 회전 |
+| 지평선 | 고도 0~7° 구간에서 기존 지평선 색으로 혼합해 안개색과 이음 |
+| 이미지 기반 조명 | `public/twin/env/sky_1k.hdr`, 강도 0.08(밤)~0.40(낮) |
+| 안벽 상면 | `concrete_floor_worn_001` 1K, 8 m 반복, 밤에는 색조로 어둡게 처리 |
+| 안벽 벽면 | `concrete_wall_008` 1K, 6 m 반복 |
+| 바다 | 기존 셰이더 유지, 측량 격자 강도 0.22 → 0.1 |
+
+**4-2. 텍스처를 받기 전에는 단색 면을 표시합니다.** 하늘 사진과 HDRI도 로드가 끝나야 적용되므로 첫 화면 표시를 지연하지 않습니다.
+
+## 7. 에셋 출처와 처리 절차
+
+**7-1. 저장소에 포함한 외부 에셋은 3건이며 모두 Poly Haven CC0입니다.** 라이선스는 <https://polyhaven.com/license>에서 2026-11-24에 확인했습니다. 화면의 "에셋 출처" 링크(`frontend/public/twin/credits.html`)에도 같은 목록이 있습니다.
+
+| 에셋 | 저작자 | 라이선스 | 저장소 파일 | 크기 |
+|---|---|---|---|---:|
+| [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | CC0 | `env/sky_1k.hdr`, `env/sky_4k.jpg` | 1.4 MB, 0.7 MB |
+| [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001) | Dimitrios Savva, Rico Cilliers | CC0 | `tex/concrete_floor_{diff,nor_gl,rough}.jpg` | 0.4 MB |
+| [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) | Charlotte Baglioni, Dario Barresi | CC0 | `tex/concrete_wall_{diff,nor_gl}.jpg` | 1.1 MB |
+
+추가 에셋 합계는 3.6 MB이며 예산(30 MB) 안입니다.
+
+**7-2. 에셋 교체 절차**
+
+1. Poly Haven API(`https://api.polyhaven.com/files/<id>`)에서 파일 URL을 조회하십시오.
+2. 다운로드 파일은 에셋마다 새 빈 폴더에 저장하고, 내려받은 파일 안의 코드는 실행하지 마십시오.
+3. 하늘 JPG는 `sips -s format jpeg -s formatOptions 78 -Z 4096 <원본> --out frontend/public/twin/env/sky_4k.jpg`로 축소하십시오.
+4. 텍스처는 1K JPG를 그대로 `frontend/public/twin/tex/`에 복사하십시오.
+5. `credits.html`과 이 절의 표를 함께 갱신하십시오.
+
+**7-3. 현대식 선박·STS 크레인 GLB는 포함하지 못했습니다.** Poly Haven에는 현대식 화물선·크레인 모델이 없습니다. Sketchfab·CGTrader 등은 로그인해야 내려받을 수 있습니다. 따라서 선박·크레인·부산항대교는 레퍼런스 사진을 기준으로 코드에서 생성합니다.
+
 ## 관련 자료
 
 - 코드: `frontend/src/twin/models/QuayFixtures.tsx`, `frontend/src/twin/models/MooringRig.tsx`, `frontend/src/twin/layout.ts`(`hullHalfBeamAt`)

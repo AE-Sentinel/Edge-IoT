@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html, Line, OrbitControls, Stars } from "@react-three/drei";
+import { Environment, Html, Line, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { LineStatus, RiskLevel } from "../lib/types";
@@ -40,6 +40,7 @@ import {
 } from "./layout";
 import { Workers } from "./Workers";
 import { QuayFixtures } from "./models/QuayFixtures";
+import { QuaySurface } from "./models/QuaySurface";
 import { BOLLARD_EYE, chainGeometry, isSensorLine, SensorStation, useRopeInflate } from "./models/MooringRig";
 
 /* ────────────────────────── shared helpers ─────────────────────────────── */
@@ -116,10 +117,19 @@ const SKY_FRAG = /* glsl */ `
 uniform vec3 uHorizon;
 uniform vec3 uZenith;
 uniform float uGlow;
+uniform sampler2D uSky;
+uniform float uPhoto;
 varying vec3 vDir;
 void main() {
-  float h = vDir.y;
+  vec3 d = normalize(vDir);
+  float h = d.y;
   vec3 col = mix(uHorizon, uZenith, smoothstep(0.0, 0.45, h));
+  if (uPhoto > 0.0) {
+    // CC0 sky photo (equirect, three's equirectUv), yawed so its sun sits on the scene sun
+    vec2 uv = vec2((atan(d.z, d.x) - 0.257) * 0.15915494 + 0.5, asin(clamp(h, -1.0, 1.0)) * 0.31830989 + 0.5);
+    vec3 photo = texture2D(uSky, uv).rgb;
+    col = mix(col, mix(uHorizon, photo, smoothstep(0.0, 0.12, h)), uPhoto);
+  }
   // faint warm city glow low over the land side (-z) — night only
   float glow = smoothstep(0.14, 0.0, h) * smoothstep(0.0, -0.5, vDir.z);
   col += vec3(0.10, 0.06, 0.025) * glow * uGlow;
@@ -133,14 +143,31 @@ function SkyDome() {
       uHorizon: { value: mixRaw(SKY_RAW.horizon.n, SKY_RAW.horizon.d, 0) },
       uZenith: { value: mixRaw(SKY_RAW.zenith.n, SKY_RAW.zenith.d, 0) },
       uGlow: { value: 1 },
+      uSky: { value: null as THREE.Texture | null },
+      uPhoto: { value: 0 },
     }),
     [],
   );
+  const [sky, setSky] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let tex: THREE.Texture | null = null;
+    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}twin/env/sky_4k.jpg`, (t) => {
+      // sky is magnified on screen; no mipmaps also avoids the atan() wrap seam
+      t.generateMipmaps = false;
+      t.minFilter = THREE.LinearFilter;
+      t.wrapS = THREE.RepeatWrapping;
+      tex = t;
+      setSky(t);
+    });
+    return () => tex?.dispose();
+  }, []);
   useEffect(() => {
     uniforms.uHorizon.value.copy(mixRaw(SKY_RAW.horizon.n, SKY_RAW.horizon.d, day));
     uniforms.uZenith.value.copy(mixRaw(SKY_RAW.zenith.n, SKY_RAW.zenith.d, day));
     uniforms.uGlow.value = 1 - day;
-  }, [day, uniforms]);
+    uniforms.uSky.value = sky;
+    uniforms.uPhoto.value = sky ? day : 0;
+  }, [day, sky, uniforms]);
   return (
     <mesh>
       <sphereGeometry args={[4200, 24, 16]} />
@@ -188,7 +215,7 @@ void main() {
   // faint survey grid — the "digital twin" read
   vec2 g = abs(fract(vUv * 90.0) - 0.5);
   float grid = smoothstep(0.482, 0.5, max(g.x, g.y));
-  col += vec3(0.05, 0.14, 0.18) * grid * 0.22;
+  col += vec3(0.05, 0.14, 0.18) * grid * 0.1;
   // sparse light sparkle on crests (달빛/햇빛 글리터)
   float sp = step(0.9975, fract(sin(dot(floor(vUv * 1400.0), vec2(12.9898, 78.233))) * 43758.5453));
   col += sp * uGlint * smoothstep(0.3, 1.4, vWave) * (0.6 + 0.4 * sin(uTime * 2.0 + vUv.x * 40.0));
@@ -538,11 +565,12 @@ function Quay({ layout }: { layout: TwinLayout }) {
 
   return (
     <group>
-      {/* quay apron */}
-      <mesh position={[cx, 0, -QUAY_DEPTH / 2]}>
-        <boxGeometry args={[width, 6, QUAY_DEPTH]} />
+      {/* quay apron body — recessed 0.3 m under the textured deck/wall planes */}
+      <mesh position={[cx, -0.15, -QUAY_DEPTH / 2 - 0.15]}>
+        <boxGeometry args={[width, 5.7, QUAY_DEPTH - 0.3]} />
         <meshStandardMaterial color={mixHex("#363d47", "#69737f", day)} roughness={0.95} />
       </mesh>
+      <QuaySurface cx={cx} width={width} day={day} plainColor={mixHex("#363d47", "#69737f", day)} />
       <QuayFixtures bollards={bollards} fenderXs={fenderXs} cx={cx} width={width} />
       {/* container cranes + yard + light masts */}
       {cranes.map((x) => (
@@ -1362,6 +1390,10 @@ export function PortScene({
       <directionalLight position={env.sunPos} intensity={env.sun} color={env.sunColor} />
 
       <SkyDome />
+      {/* CC0 HDRI image-based lighting for PBR reflections; scaled down at night */}
+      <Suspense fallback={null}>
+        <Environment files={`${import.meta.env.BASE_URL}twin/env/sky_1k.hdr`} environmentIntensity={0.08 + 0.32 * day} />
+      </Suspense>
       {day < 0.35 && (
         <Stars radius={2200} depth={300} count={2200} factor={7} saturation={0} fade speed={0.5} />
       )}
