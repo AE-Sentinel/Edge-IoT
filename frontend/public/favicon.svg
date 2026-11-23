@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -133.5 497 497" role="img" aria-labelledby="title"><title id="title">AES</title>
+<defs><filter id="clay" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceAlpha" stdDeviation="8" result="soft"/>
+<feOffset in="soft" dx="4" dy="7" result="down"/><feComposite in="SourceAlpha" in2="down" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 .80 0 0 0 0 .67 0 0 0 0 1 0 0 0 .7 0" result="light"/>
+<feOffset in="soft" dx="-4" dy="-7" result="up"/><feComposite in="SourceAlpha" in2="up" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 .16 0 0 0 0 .045 0 0 0 0 .39 0 0 0 .65 0" result="shadow"/>
+<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="light"/><feMergeNode in="shadow"/></feMerge></filter></defs>
+<g filter="url(#clay)" fill="none" stroke="#7132F5" stroke-width="43" stroke-linecap="round" stroke-linejoin="round">
+<path d="M38 181 L113 58 Q119 48 129 48 H154 Q165 48 165 60 V181 M75 128 H165 M165 49 H290 M165 114 H271"/>
+<path d="M165 181 H304 C326 181 347 190 377 190 C413 190 449 178 449 152 C449 111 335 124 335 82 C335 58 364 44 398 44 C417 44 435 50 449 60"/>
+</g></svg>

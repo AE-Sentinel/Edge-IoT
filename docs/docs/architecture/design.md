@@ -111,6 +111,7 @@ WCAG 2.x 계산값입니다. 계산 스크립트는 이 문서 작성 때 실행
 | `_maestro` 구성 | AE-Sentinel 구성 | 코드 |
 |---|---|---|
 | 상단바: 로고 | AES 클레이 로고 `public/aes-logo.svg`(높이 30px, 743px 이하 26px, 로그인 52px). 글자 대체 텍스트 "AE-Sentinel" | `components/Shell.tsx` `Shell`, `auth/Login.tsx` |
+| 브라우저 탭 아이콘 | 같은 로고를 정사각형 viewBox 가운데에 둔 `public/favicon.svg` | `index.html` |
 | 상단바: 메뉴 버튼 | 743px 이하에서만 표시, 사이드바 서랍 열기·닫기 | `components/Shell.tsx` `Shell` |
 | 건물 토글(상태·현재 전력 목록) | 선석 토글(선석·선박·위험 단계·계류삭 수 목록). 선택하면 해당 선박으로 이동 | `BerthToggle` |
 | 운영·전력 분석·시뮬레이션 탭 | 대시보드·통계·리포트·이벤트 탭 | `MainTabs` |
