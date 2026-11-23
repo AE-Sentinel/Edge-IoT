@@ -44,6 +44,7 @@ import { QuaySurface } from "./models/QuaySurface";
 import { CRANE_LIGHTS, StsCrane } from "./models/StsCrane";
 import { BRIDGE, bridgeGeometry, LAND_HILLS, terrainGeometry, YEONGDO } from "./models/Backdrop";
 import { BOLLARD_EYE, chainGeometry, isSensorLine, SensorStation, useRopeInflate } from "./models/MooringRig";
+import { ShipGlb } from "./models/ShipGlb";
 
 /* ────────────────────────── shared helpers ─────────────────────────────── */
 
@@ -522,195 +523,15 @@ function Quay({ layout }: { layout: TwinLayout }) {
 
 /* ────────────────────────── ships ──────────────────────────────────────── */
 
-// hull paints seen at Sinseondae/Gamman berths: navy, maroon, black, light blue, green
-const HULL_COLORS = ["#22324a", "#6e2420", "#1c1f24", "#6f9bb3", "#2f5a45"];
-const ANTIFOULING = "#7c2b22";
-
-function useHullGeometry({ length, beam, deckY }: ShipDims, hullColor: string) {
-  const geom = useMemo(() => {
-    const hl = length / 2;
-    const hb = beam / 2;
-    const s = new THREE.Shape();
-    s.moveTo(-hl + 8, -hb);
-    s.lineTo(hl * 0.3, -hb);
-    s.quadraticCurveTo(hl * 0.78, -hb * 0.9, hl, 0);
-    s.quadraticCurveTo(hl * 0.78, hb * 0.9, hl * 0.3, hb);
-    s.lineTo(-hl + 8, hb);
-    s.quadraticCurveTo(-hl, hb * 0.9, -hl, 0);
-    s.quadraticCurveTo(-hl, -hb * 0.9, -hl + 8, -hb);
-    const depth = deckY + 3;
-    const g = new THREE.ExtrudeGeometry(s, { depth, steps: Math.ceil(depth), bevelEnabled: false });
-    g.rotateX(-Math.PI / 2);
-    g.translate(0, -3, 0); // 3 m of hull below the waterline
-    // red-brown antifouling up to a boot-top ~0.6 m above the waterline, hull paint above
-    const pos = g.attributes.position;
-    const paint = new THREE.Color(hullColor);
-    const anti = new THREE.Color(ANTIFOULING);
-    const colors = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) (pos.getY(i) <= 0.6 ? anti : paint).toArray(colors, i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    return g;
-  }, [length, beam, deckY, hullColor]);
-  useEffect(() => () => geom.dispose(), [geom]);
-  return geom;
-}
-
-function ContainerLoad({ dims, seed }: { dims: ShipDims; seed: number }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const { length, beam, deckY } = dims;
-  const { units, containerDepth } = useMemo(() => {
-    const random = rng(seed);
-    const colors = ["#3f5872", "#4f6172", "#3d6b6b", "#565d75", "#44586a", "#685348"];
-    const halfLength = length / 2;
-    const rowCount = Math.max(4, Math.min(6, Math.round(beam / 6)));
-    const rowPitch = beam * 0.72 / rowCount;
-    const rows = range(rowCount).map((row) => (row - (rowCount - 1) / 2) * rowPitch);
-    const packed: { position: [number, number, number]; color: string }[] = [];
-
-    // Build the complete load once. There are intentionally no random holes:
-    // every bay remains visibly filled across React/WebSocket re-renders.
-    for (let x = -halfLength * 0.4; x <= halfLength * 0.72; x += 11.7) {
-      for (const z of rows) {
-        const tiers = random() > 0.72 ? 4 : 3;
-        for (let tier = 0; tier < tiers; tier += 1) {
-          packed.push({
-            position: [x, deckY + 1.2 + tier * 2.4, z],
-            color: colors[Math.floor(random() * colors.length)],
-          });
-        }
-      }
-    }
-    return { units: packed, containerDepth: rowPitch * 0.86 };
-  }, [beam, deckY, length, seed]);
-
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const matrix = new THREE.Matrix4();
-    const color = new THREE.Color();
-    units.forEach((unit, index) => {
-      matrix.makeTranslation(...unit.position);
-      mesh.setMatrixAt(index, matrix);
-      mesh.setColorAt(index, color.set(unit.color));
-    });
-    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [units]);
-
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, units.length]} castShadow receiveShadow>
-      <boxGeometry args={[10.9, 2.2, containerDepth]} />
-      <meshStandardMaterial roughness={0.82} metalness={0.08} />
-    </instancedMesh>
-  );
-}
-
-function DeckCargo({ dims, seed }: { dims: ShipDims; seed: number }) {
-  const { length, beam, deckY, kind } = dims;
-  const hl = length / 2;
-
-  if (kind === "container") {
-    return <ContainerLoad dims={dims} seed={seed} />;
-  }
-  if (kind === "bulk") {
-    return (
-      <group>
-        {range(5).map((i) => (
-          <mesh key={i} position={[-hl * 0.42 + i * hl * 0.26, deckY + 0.9, 0]}>
-            <boxGeometry args={[length * 0.11, 1.8, beam * 0.6]} />
-            <meshStandardMaterial color="#39434e" roughness={0.9} />
-          </mesh>
-        ))}
-      </group>
-    );
-  }
-  if (kind === "tanker") {
-    return (
-      <group>
-        <mesh position={[0, deckY + 0.8, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.6, 0.6, length * 0.78, 6]} />
-          <meshStandardMaterial color="#4a5563" roughness={0.7} />
-        </mesh>
-        {range(3).map((i) => (
-          <mesh key={i} position={[-hl * 0.3 + i * hl * 0.32, deckY + beam * 0.05, 0]}>
-            <sphereGeometry args={[beam * 0.14, 12, 8]} />
-            <meshStandardMaterial color="#414c58" roughness={0.7} />
-          </mesh>
-        ))}
-      </group>
-    );
-  }
-  return (
-    <group>
-      {range(2).map((i) => (
-        <mesh key={i} position={[-hl * 0.2 + i * hl * 0.45, deckY + 1, 0]}>
-          <boxGeometry args={[length * 0.16, 2, beam * 0.55]} />
-          <meshStandardMaterial color="#39434e" roughness={0.9} />
-        </mesh>
-      ))}
-      <mesh position={[hl * 0.35, deckY + deckY * 0.45, 0]}>
-        <cylinderGeometry args={[0.8, 1, deckY * 0.9, 6]} />
-        <meshStandardMaterial color="#2c3742" />
-      </mesh>
-    </group>
-  );
-}
-
 function ShipModel({ dims, seed }: { dims: ShipDims; seed: number }) {
-  const day = useContext(DayCtx);
-  const night = 1 - day;
-  const { length, beam, deckY } = dims;
-  const hl = length / 2;
-  const hullColor = HULL_COLORS[seed % HULL_COLORS.length];
-  const hull = useHullGeometry(dims, hullColor);
-  const houseH = deckY * 0.9;
-
+  const night = 1 - useContext(DayCtx);
   return (
     <group>
-      <mesh geometry={hull}>
-        {/* slight emissive lift so the dark hull reads against the night sea */}
-        <meshStandardMaterial
-          vertexColors
-          roughness={0.75}
-          metalness={0.15}
-          emissive="#182430"
-          emissiveIntensity={mix(0.55, 0.1, day)}
-        />
-      </mesh>
-      {/* superstructure aft */}
-      <mesh position={[-hl * 0.62, deckY + houseH / 2, 0]}>
-        <boxGeometry args={[length * 0.13, houseH, beam * 0.72]} />
-        <meshStandardMaterial color="#e6e8e8" roughness={0.6} />
-      </mesh>
-      {/* bridge-deck window band */}
-      <mesh position={[-hl * 0.62, deckY + houseH * 0.82, 0]}>
-        <boxGeometry args={[length * 0.132, 1.1, beam * 0.725]} />
-        <meshStandardMaterial
-          color={mixHex("#7a6a43", "#5f6d7d", day)}
-          emissive="#ffd98a"
-          emissiveIntensity={mix(1.1, 0.1, day)}
-        />
-      </mesh>
-      {/* funnel */}
-      <mesh position={[-hl * 0.72, deckY + houseH + deckY * 0.2, 0]}>
-        <cylinderGeometry args={[beam * 0.09, beam * 0.11, deckY * 0.5, 8]} />
-        <meshStandardMaterial color="#32424f" />
-      </mesh>
-      {/* bow mast + steaming light */}
-      <mesh position={[hl * 0.86, deckY + deckY * 0.4, 0]}>
-        <cylinderGeometry args={[0.3, 0.4, deckY * 0.8, 5]} />
-        <meshStandardMaterial color="#2c3742" />
-      </mesh>
+      <ShipGlb dims={dims} seed={seed} day={1 - night} />
+      {/* steaming light on the foremast top (ships.py foremast at 0.86·L/2) */}
       {night > 0.15 && (
-        <Glow
-          position={[hl * 0.86, deckY + deckY * 0.85, 0]}
-          color="#fff2cf"
-          scale={7}
-          opacity={0.8 * night}
-        />
+        <Glow position={[dims.length * 0.43, dims.deckY * 1.85, 0]} color="#fff2cf" scale={7} opacity={0.8 * night} />
       )}
-      <DeckCargo dims={dims} seed={seed} />
     </group>
   );
 }
