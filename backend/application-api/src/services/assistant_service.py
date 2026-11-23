@@ -1,4 +1,4 @@
-"""Conversational AI guidance: Claude Opus 5.5 on Amazon Bedrock with read-only tools.
+"""Conversational AI guidance: Claude Opus 4.6 on Amazon Bedrock (global profile) with read-only tools.
 
 Request path (REST Lambda, Cognito-authorised):  ``submit`` validates the question,
 enforces limits, takes the per-user lock and async-invokes the assistant Lambda.
@@ -24,9 +24,9 @@ from services.assistant_tools import PROGRESS_LABEL, TOOLS, run_tool
 log = logging.getLogger(__name__)
 
 KST = timezone(timedelta(hours=9))
-MODEL_ID = os.environ.get("ASSISTANT_MODEL_ID", "anthropic.claude-opus-5-5")
-FALLBACK_MODEL_ID = os.environ.get("ASSISTANT_FALLBACK_MODEL_ID", "anthropic.claude-opus-5")
-EFFORT = "medium"  # Opus 5.5 default, set explicitly; tool-grounded chat answers
+# Claude 4.7+ quotas are 0 on this account (2026-11-24); Opus 4.6 has 3M TPM via the global profile.
+MODEL_ID = os.environ.get("ASSISTANT_MODEL_ID", "global.anthropic.claude-opus-4-6-v1")
+EFFORT = "medium"  # tool-grounded chat answers; Opus 4.6 effort levels: low/medium/high/max
 MAX_TOKENS = 4096
 MAX_TOOL_ITERATIONS = 6
 MAX_TURNS = 20
@@ -51,7 +51,8 @@ SYSTEM_PROMPT = """당신은 부산항 계류삭(홋줄) 관제 시스템 AE-Sen
 - 대응 절차나 근거를 말할 때는 search_manual로 매뉴얼을 찾아 출처를 표시합니다. 매뉴얼에 없으면 일반 원칙임을 밝힙니다.
 - 당신은 조회만 할 수 있습니다. 이벤트 확인, 작업 중지, 대피 지시 같은 조치는 관제사가 직접 결정하고 실행합니다. 안전 판단의 최종 책임은 관제사에게 있음을 필요할 때 상기시킵니다.
 - 위험(DANGER) 상황이면 즉시 조치(스냅백 위험 반경 밖으로 인원 대피 등)를 먼저, 짧게 제시합니다.
-- 답변은 간결하게 씁니다. 목록은 3~6개 항목 이내로 쓰고, 불필요한 인사나 반복은 생략합니다."""
+- 답변은 간결하게 씁니다. 목록은 3~6개 항목 이내로 쓰고, 불필요한 인사나 반복은 생략합니다.
+- 화면은 마크다운을 해석하지 않는 일반 텍스트입니다. 표, 굵게(**), 제목(#)을 쓰지 말고 짧은 문장과 "- " 목록만 씁니다."""
 
 SYSTEM = [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}]
 
@@ -106,16 +107,10 @@ def submit(body: dict, sub: str | None, invoke: Callable[[dict], None] | None = 
 
 # --------------------------------------------------------------------------- answer path
 def _client():
-    from anthropic import AnthropicBedrock, BetaRefusalFallbackMiddleware
+    from anthropic import AnthropicBedrock
 
-    # Claude Opus 5.5 is not served by the Bedrock Mantle endpoint in ap-northeast-2 (404, 2026-11-24),
-    # so this uses the bedrock-runtime InvokeModel client. betas=[]: the default fallback-credit beta is
-    # untested on Bedrock; the fallback still runs, only without credit tokens.
-    return AnthropicBedrock(
-        aws_region=os.environ.get("AWS_REGION", "ap-northeast-2"),
-        timeout=90.0,
-        middleware=[BetaRefusalFallbackMiddleware([{"model": FALLBACK_MODEL_ID}], betas=[])],
-    )
+    # SDK pinned to 1.x: 2.x sends API version 2026-10-21, which Bedrock accepts only for Claude 4.7+.
+    return AnthropicBedrock(aws_region=os.environ.get("AWS_REGION", "ap-northeast-2"), timeout=90.0)
 
 
 def _history_messages(turns: list[dict]) -> list[dict]:
@@ -129,66 +124,61 @@ def _history_messages(turns: list[dict]) -> list[dict]:
 
 def answer(client, messages: list[dict], send: Callable[..., None], repo) -> dict:
     """Run the streamed tool loop. Returns text, tool log, usage, stop reason and model."""
-    try:
-        from anthropic import BetaFallbackState
-    except ImportError:  # unit tests run without the SDK layer; the Lambda always has it
-        from contextlib import nullcontext as BetaFallbackState
-
     text: list[str] = []
     tools: list[dict] = []
     usage = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
     stop_reason, model = None, MODEL_ID
-    with BetaFallbackState():  # one state per answer pins follow-up requests to the model that accepted
-        for iteration in range(MAX_TOOL_ITERATIONS + 1):
-            with client.beta.messages.stream(
-                model=MODEL_ID,
-                max_tokens=MAX_TOKENS,
-                system=SYSTEM,
-                tools=TOOLS,
-                messages=messages,
-                output_config={"effort": EFFORT},
-            ) as stream:
-                buf = ""
-                for chunk in stream.text_stream:
-                    buf += chunk
-                    if len(buf) >= DELTA_FLUSH_CHARS:
-                        send("assistant.delta", text=buf)
-                        text.append(buf)
-                        buf = ""
-                if buf:
+    for iteration in range(MAX_TOOL_ITERATIONS + 1):
+        with client.messages.stream(
+            model=MODEL_ID,
+            max_tokens=MAX_TOKENS,
+            system=SYSTEM,
+            tools=TOOLS,
+            messages=messages,
+            thinking={"type": "adaptive"},  # Opus 4.6: must be set explicitly
+            output_config={"effort": EFFORT},
+        ) as stream:
+            buf = ""
+            for chunk in stream.text_stream:
+                buf += chunk
+                if len(buf) >= DELTA_FLUSH_CHARS:
                     send("assistant.delta", text=buf)
                     text.append(buf)
-                final = stream.get_final_message()
-            model = final.model or model
-            u = final.usage
-            usage["input"] += u.input_tokens or 0
-            usage["output"] += u.output_tokens or 0
-            usage["cacheRead"] += getattr(u, "cache_read_input_tokens", 0) or 0
-            usage["cacheWrite"] += getattr(u, "cache_creation_input_tokens", 0) or 0
-            stop_reason = final.stop_reason
+                    buf = ""
+            if buf:
+                send("assistant.delta", text=buf)
+                text.append(buf)
+            final = stream.get_final_message()
+        model = final.model or model
+        u = final.usage
+        usage["input"] += u.input_tokens or 0
+        usage["output"] += u.output_tokens or 0
+        usage["cacheRead"] += getattr(u, "cache_read_input_tokens", 0) or 0
+        usage["cacheWrite"] += getattr(u, "cache_creation_input_tokens", 0) or 0
+        stop_reason = final.stop_reason
 
-            if stop_reason == "pause_turn":
-                messages.append({"role": "assistant", "content": final.content})
-                continue
-            # refusal / max_tokens can cut a tool_use mid-input: never execute that turn's tools
-            if stop_reason != "tool_use":
-                break
-            if iteration == MAX_TOOL_ITERATIONS:
-                stop_reason = "tool_limit"
-                break
+        if stop_reason == "pause_turn":
             messages.append({"role": "assistant", "content": final.content})
-            results = []
-            for block in final.content:
-                if block.type != "tool_use":
-                    continue
-                send("assistant.progress", tool=block.name, label=PROGRESS_LABEL.get(block.name, "데이터 조회 중"))
-                content, summary, is_error = run_tool(block.name, dict(block.input or {}), repo)
-                tools.append({"name": block.name, "input": json.dumps(block.input, ensure_ascii=False), "summary": summary})
-                result = {"type": "tool_result", "tool_use_id": block.id, "content": content}
-                if is_error:
-                    result["is_error"] = True
-                results.append(result)
-            messages.append({"role": "user", "content": results})  # all results in one message
+            continue
+        # refusal / max_tokens can cut a tool_use mid-input: never execute that turn's tools
+        if stop_reason != "tool_use":
+            break
+        if iteration == MAX_TOOL_ITERATIONS:
+            stop_reason = "tool_limit"
+            break
+        messages.append({"role": "assistant", "content": final.content})
+        results = []
+        for block in final.content:
+            if block.type != "tool_use":
+                continue
+            send("assistant.progress", tool=block.name, label=PROGRESS_LABEL.get(block.name, "데이터 조회 중"))
+            content, summary, is_error = run_tool(block.name, dict(block.input or {}), repo)
+            tools.append({"name": block.name, "input": json.dumps(block.input, ensure_ascii=False), "summary": summary})
+            result = {"type": "tool_result", "tool_use_id": block.id, "content": content}
+            if is_error:
+                result["is_error"] = True
+            results.append(result)
+        messages.append({"role": "user", "content": results})  # all results in one message
     return {"text": "".join(text), "tools": tools, "usage": usage, "stopReason": stop_reason, "model": model}
 
 

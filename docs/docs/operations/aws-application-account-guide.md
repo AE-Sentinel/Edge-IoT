@@ -107,7 +107,7 @@ flowchart LR
 | SensorPresenceFunction | `ae-sentinel-app-sensor-presence` | Lambda | IoT 연결/해제·30초 heartbeat 반영 + 120초 timeout 오프라인 처리 | Edge↔App |
 | RestFunction | `ae-sentinel-app-rest` | Lambda | REST `/v1` 전체 라우터 | App |
 | WebSocketFunction | `ae-sentinel-app-ws` | Lambda | WebSocket `$connect`/`$disconnect` 연결 관리, `whoami` 경로에 연결 ID 응답 | App |
-| AssistantFunction | `ae-sentinel-app-assistant` | Lambda | AI 대응 가이드 답변(Claude Opus 5.5, 읽기 전용 도구, WebSocket 스트리밍) | App |
+| AssistantFunction | `ae-sentinel-app-assistant` | Lambda | AI 대응 가이드 답변(Claude Opus 4.6 global, 읽기 전용 도구, WebSocket 스트리밍) | App |
 | AnthropicSdkLayer | `ae-sentinel-app-anthropic-sdk` | Lambda Layer | Anthropic Python SDK. AssistantFunction에만 연결 | App |
 | RestApi | HTTP API `7vrzqs3ekb` | API Gateway (HTTP) | REST 엔드포인트 (`$default` 스테이지) | App |
 | WebSocketApi | WebSocket API `<ws-api-id>` | API Gateway (WS) | 실시간 푸시 (`prod` 스테이지) | App |

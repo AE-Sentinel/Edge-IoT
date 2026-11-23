@@ -112,7 +112,7 @@ def _block(**kw):
 
 def _final(stop: str, content: list, inp: int = 100, out: int = 20):
     usage = SimpleNamespace(input_tokens=inp, output_tokens=out, cache_read_input_tokens=50, cache_creation_input_tokens=0)
-    return SimpleNamespace(stop_reason=stop, content=content, usage=usage, model="anthropic.claude-opus-5-5")
+    return SimpleNamespace(stop_reason=stop, content=content, usage=usage, model="global.anthropic.claude-opus-4-6-v1")
 
 
 class _Stream:
@@ -132,7 +132,7 @@ class _Stream:
 class _Client:
     def __init__(self, turns: list[tuple[list[str], object]]) -> None:
         self.turns, self.requests = list(turns), []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(stream=self._stream))
+        self.messages = SimpleNamespace(stream=self._stream)
 
     def _stream(self, **kwargs):
         self.requests.append(kwargs)
@@ -204,7 +204,7 @@ class RunTest(unittest.TestCase):
 
     def test_failure_becomes_error_frame_and_unlocks(self) -> None:
         class Broken:
-            beta = SimpleNamespace(messages=SimpleNamespace(stream=lambda **k: (_ for _ in ()).throw(RuntimeError("bedrock 403"))))
+            messages = SimpleNamespace(stream=lambda **k: (_ for _ in ()).throw(RuntimeError("bedrock 403")))
 
         out = svc.run(self.event, client=Broken(), repo=self.repo, push=self.push)
         self.assertEqual(out["stopReason"], "error")

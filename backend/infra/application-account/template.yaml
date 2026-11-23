@@ -477,8 +477,7 @@ Resources:
       Environment:
         Variables:
           ASSISTANT_TABLE: !Ref AssistantTable
-          ASSISTANT_MODEL_ID: anthropic.claude-opus-5-5
-          ASSISTANT_FALLBACK_MODEL_ID: anthropic.claude-opus-5
+          ASSISTANT_MODEL_ID: global.anthropic.claude-opus-4-6-v1
           KNOWLEDGE_BASE_ID: !Ref KnowledgeBaseId
           WEBSOCKET_ENDPOINT: !Sub "https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${WebSocketStageName}"
           DATA_GO_KR_KEY_PARAM: /ae-sentinel/data-go-kr-service-key
@@ -498,9 +497,9 @@ Resources:
                 - bedrock:InvokeModel
                 - bedrock:InvokeModelWithResponseStream
               Resource:
-                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-opus-5-5"
-                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-opus-5"
-                - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.anthropic.claude-opus-5*"
+                # global profile: the profile ARN plus the model in every region (region wildcard also matches empty)
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-opus-4-6-v1"
+                - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.anthropic.claude-opus-4-6-v1"
             - Sid: ManualSearch
               Effect: Allow
               Action: bedrock:Retrieve

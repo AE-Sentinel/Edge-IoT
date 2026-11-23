@@ -3,7 +3,8 @@
 > **요약** (기준일 2026-11-24)
 >
 > - 대시보드 오른쪽 열의 "AI 대응 가이드"는 최근 주의·위험 경보 요약을 위에 고정하고, 그 아래에서 관제사가 질문하는 대화형 패널입니다.
-> - 모델은 Amazon Bedrock의 Claude Opus 5.5(`anthropic.claude-opus-5-5`)입니다. 모델은 읽기 전용 도구로 계류삭, 이벤트, 선박, 해양 실측, 매뉴얼을 조회해 답합니다.
+> - 모델은 Amazon Bedrock의 Claude Opus 4.6(global 추론 프로파일 `global.anthropic.claude-opus-4-6-v1`)입니다. 모델은 읽기 전용 도구로 계류삭, 이벤트, 선박, 해양 실측, 매뉴얼을 조회해 답합니다.
+> - 2026-11-24 기준으로 이 계정의 Claude 4.7 이상 호출 한도가 0이라 Opus 4.6을 선택했습니다(사용자 결정). 실제 호출로 도구 사용, 스트리밍, 한국어 답변을 확인했습니다.
 > - 질문은 Cognito 인증 REST로 받고, 답변은 WebSocket으로 글자 단위 스트리밍합니다. 모든 질문과 답변은 감사 로그로 90일 보관합니다.
 > - 2026-11-24 현재 이 계정은 Anthropic 모델 사용 약관에 동의하지 않은 상태라, 모델 호출이 403으로 거부됩니다. 배포 전에 6절 1단계를 완료하십시오.
 >
@@ -72,10 +73,10 @@ WebSocket `$connect`에는 인증이 없습니다. 모델 호출은 Cognito JWT 
 
 | 항목 | 값 |
 |---|---|
-| 클라이언트 | Anthropic Python SDK 2.12.0 `AnthropicBedrock`(bedrock-runtime InvokeModel). 레이어 `ae-sentinel-app-anthropic-sdk`로 Assistant Lambda에만 포함 |
-| 모델 | `anthropic.claude-opus-5-5`(환경 변수 `ASSISTANT_MODEL_ID`) |
-| 거절 대체 모델 | `anthropic.claude-opus-5`. SDK `BetaRefusalFallbackMiddleware` 사용(Bedrock은 서버 측 fallbacks 미지원) |
-| 추론 강도 | `output_config.effort = "medium"`. Opus 5.5는 thinking을 끌 수 없음 |
+| 클라이언트 | Anthropic Python SDK 1.17.0 `AnthropicBedrock`(bedrock-runtime InvokeModel). 레이어 `ae-sentinel-app-anthropic-sdk`로 Assistant Lambda에만 포함. 2.x는 API 버전 2026-10-21을 보내며 Bedrock은 이 버전을 Claude 4.7 이상에서만 받으므로 1.x로 고정 |
+| 모델 | `global.anthropic.claude-opus-4-6-v1`(환경 변수 `ASSISTANT_MODEL_ID`) |
+| 거절 대체 모델 | 사용 안 함. 거절(`refusal`)로 끝나면 안내 문구를 표시함 |
+| 추론 강도 | `thinking: {"type": "adaptive"}`(Opus 4.6은 명시 필요), `output_config.effort = "medium"` |
 | 최대 출력 | 4,096 토큰 |
 | 도구 호출 | 질문당 최대 6회. 초과 시 `stopReason: tool_limit` 안내 |
 | 대화 길이 | 대화당 질문 20개 |
@@ -88,7 +89,9 @@ SDK 기본값인 fallback-credit 베타 헤더는 Bedrock에서 검증하지 못
 
 도구 입력은 수십 바이트라 `eager_input_streaming`은 사용하지 않습니다.
 
-**데이터 처리 위치**: 기본 모델 ID `anthropic.claude-opus-5-5`는 서울 리전 직접 호출입니다. 서울에서 직접 호출이 지원되지 않아 `global.anthropic.claude-opus-5-5` 추론 프로파일로 바꾸면, 요청이 서울 밖 리전에서 처리될 수 있습니다. 바꾸기 전에 데이터 반출 허용 여부를 결정하십시오.
+**데이터 처리 위치**: global 추론 프로파일을 사용하므로 질문과 도구 조회 결과(계류삭, 이벤트, 해양 실측)가 서울 밖 리전에서 처리될 수 있습니다. 2026-11-24 사용자가 허용했습니다. 개인정보(이메일, 전화번호)는 도구 결과에 포함하지 않습니다.
+
+**계정 한도 (2026-11-24 Service Quotas)**: Claude Opus 4.6 global 분당 300만 토큰, Sonnet 4.6 600만, Haiku 4.5 500만입니다. Opus 4.7·4.8과 5.x 계열은 0입니다(AWS 기본값은 Opus 5.5 global 3,000만). 상위 모델로 바꾸려면 Service Quotas 상향 요청 후 SDK를 2.x로 올리십시오.
 
 ## 5. 감사 로그
 
@@ -105,11 +108,11 @@ SDK 기본값인 fallback-credit 베타 헤더는 Bedrock에서 검증하지 못
 
 ## 6. 배포 절차 (주 작업자)
 
-1. **모델 약관 동의**: 콘솔 Bedrock > Model access에서 Claude Opus 5.5와 Claude Opus 5에 동의하십시오. Marketplace 약관과 과금에 동의하는 계정 변경이므로 사용자 승인 후 진행하십시오. 상태는 아래 명령으로 확인합니다.
+1. **모델 약관 동의**: Claude Opus 4.6 약관은 2026-11-24 CLI로 동의했습니다(사용자 승인). Opus 5.5·5도 동의했지만 한도가 0이라 사용하지 않습니다. 상태는 아래 명령으로 확인합니다.
 
 ```bash
 aws bedrock get-foundation-model-availability --profile ae-sentinel-v2 --region ap-northeast-2 \
-  --model-id anthropic.claude-opus-5-5 --query agreementAvailability.status   # AVAILABLE 이어야 함
+  --model-id anthropic.claude-opus-4-6-v1 --query agreementAvailability.status   # AVAILABLE 이어야 함
 ```
 
 2. **스택 배포**: `backend/infra/application-account`에서 [AWS Application 스택 가이드](aws-application-account-guide.md) 6절의 방법으로 `sam build`와 `sam deploy`를 실행하십시오. `AlertEmail` 파라미터를 반드시 함께 전달하십시오. 새 리소스는 다음과 같습니다.
@@ -135,4 +138,4 @@ aws bedrock get-foundation-model-availability --profile ae-sentinel-v2 --region 
 
 질문 1건은 보통 2~3회 모델 호출(도구 실행 포함)로 끝납니다. 입력은 약 1만~2만 토큰, 출력은 약 500~1,000 토큰입니다.
 
-Anthropic 직접 API 단가(Opus 5.5 입력 $4, 출력 $20 / 100만 토큰)로 계산하면 질문당 약 $0.05~0.10입니다. Bedrock 단가는 별도이므로 [Bedrock 요금표](https://aws.amazon.com/bedrock/pricing/)로 다시 확인하십시오. 캐시 읽기를 적용하면 해당 입력 비용이 약 90% 감소합니다.
+2026-11-24 실제 호출(해양 실측 질문 1건)은 입력 6,052~6,208 토큰, 출력 249~264 토큰이었고 6.6~17.6초가 걸렸습니다. Anthropic 직접 API 단가(Opus 4.6 입력 $5, 출력 $25 / 100만 토큰)로 계산하면 질문당 약 $0.04입니다. 시스템 프롬프트와 도구 정의가 최소 캐시 길이보다 짧아 캐시 적중은 0이었습니다. Bedrock 단가는 별도이므로 [Bedrock 요금표](https://aws.amazon.com/bedrock/pricing/)로 다시 확인하십시오. 캐시 읽기를 적용하면 해당 입력 비용이 약 90% 감소합니다.

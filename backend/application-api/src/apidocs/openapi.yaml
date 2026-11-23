@@ -356,7 +356,7 @@ paths:
       summary: AI 대응 가이드 질문 접수 (답변은 WebSocket assistant.* 프레임)
       description: >
         Cognito 사용자(sub)당 동시 답변 1건, 대화당 질문 20개까지 받습니다. 접수 후
-        Assistant Lambda가 Claude Opus 5.5로 답변을 생성해 connectionId로 스트리밍합니다.
+        Assistant Lambda가 Claude Opus 4.6으로 답변을 생성해 connectionId로 스트리밍합니다.
         connectionId는 WebSocket에 {"action":"whoami"}를 보내 받은 값입니다.
       operationId: askAssistant
       requestBody:
