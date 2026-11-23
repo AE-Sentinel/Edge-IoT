@@ -2,14 +2,6 @@ import type { LineStatus, RiskLevel, VesselStatus } from "../lib/types";
 
 export const OFFLINE_COLOR = "#7d8792";
 
-/** HUD status tokens — validated ≥3:1 on dark surfaces; always paired with a
- *  text label (색상 단독으로 의미를 전달하지 않음). */
-export const HUD_RISK: Record<RiskLevel, string> = {
-  NORMAL: "#0ca30c",
-  CAUTION: "#fab219",
-  DANGER: "#d03b3b",
-};
-
 /** Brighter emissive variants for light-emitting marks inside the 3D scene.
  *  CAUTION leans amber so it never reads as green after tone mapping. */
 export const SCENE_RISK: Record<RiskLevel, { base: string; emissive: string }> = {

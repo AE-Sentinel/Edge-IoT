@@ -9,7 +9,7 @@ const RISK_COLOR: Record<RiskLevel, string> = {
   DANGER: "var(--danger)",
 };
 const RISK_LABEL: Record<RiskLevel, string> = { NORMAL: "정상", CAUTION: "주의", DANGER: "위험" };
-const WORKFLOW_LABEL: Record<EventWorkflowStatus, string> = {
+export const WORKFLOW_LABEL: Record<EventWorkflowStatus, string> = {
   NEW: "신규",
   ACKNOWLEDGED: "확인",
   IN_PROGRESS: "조치 중",
