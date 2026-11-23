@@ -225,6 +225,25 @@ aws ssm put-parameter --profile ae-sentinel-v2 --region ap-northeast-2 \
   --value 'a@example.com,b@example.com'
 ```
 
+### 프론트엔드 수동 배포 (Amplify)
+
+- 앱 `d1cf48ghmi5y5c`의 `main` 브랜치는 저장소 연결 없이 zip 수동 배포를 사용합니다. 2026-11-24 Job 6으로 웹 리디자인, 실사화 트윈, 해양 실측 패널을 배포했습니다. 롤백 기준은 직전 Job 5입니다.
+- 3D 에셋(`.glb`, `.hdr`)과 에셋 출처 페이지(`.html`)가 SPA 리다이렉트 규칙에서 제외되어야 합니다. 제외되지 않으면 해당 파일 요청에 `index.html`이 응답되어 선박과 하늘이 표시되지 않습니다.
+
+```bash
+# frontend/ 에서 운영 .env로 빌드 후 zip 업로드
+npm run build && (cd dist && zip -qr ../dist.zip .)
+aws amplify create-deployment --profile ae-sentinel-v2 --region ap-northeast-2 \
+  --app-id d1cf48ghmi5y5c --branch-name main          # 출력의 jobId, zipUploadUrl 사용
+curl -T dist.zip "<zipUploadUrl>"
+aws amplify start-deployment --profile ae-sentinel-v2 --region ap-northeast-2 \
+  --app-id d1cf48ghmi5y5c --branch-name main --job-id <jobId>
+
+# SPA 리다이렉트 규칙: 정적 파일 확장자 예외에 glb, hdr, html 포함
+aws amplify update-app --profile ae-sentinel-v2 --region ap-northeast-2 --app-id d1cf48ghmi5y5c \
+  --custom-rules '[{"source":"</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|glb|hdr|html)$)([^.]+$)/>","target":"/index.html","status":"200"}]'
+```
+
 ### 공개 데이터 인증키 (공공데이터포털)
 
 - REST 함수 `ae-sentinel-app-rest`는 `GET /v1/port/marine`에서 국립해양조사원 API를 호출합니다. 인증키는 SSM SecureString `/ae-sentinel/data-go-kr-service-key`(Decoding 키)에서 읽습니다.
