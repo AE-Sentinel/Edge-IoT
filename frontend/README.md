@@ -116,7 +116,7 @@ src/
   components/     # AppLayout, Shell(상단바·사이드바·선석 토글), Panel, RiskStatus, MarinePanel, AssistantChat,
                   #   charts(SVG 차트), PeriodFilter, VesselDetail/Form, LineForm,
                   #   BollardDetail/Form, Modal
-  features/       # Dashboard, TwinDemo, Statistics, Report, VesselsManage,
+  features/       # Dashboard, TwinDemo, Statistics, Report, ControlLog(관제일지), VesselsManage,
                   #   EventsHistory, LineDetail, EventDetail, RopeScene
   twin/           # 디지털 트윈: PortScene(3D), Hud, DigitalTwin, layout,
                   #   palette, daylight, demo, port 윈도 피처,
@@ -124,8 +124,10 @@ src/
   twin/models/    # 실사화 형상: QuayFixtures, MooringRig, QuaySurface,
                   #   StsCrane, Backdrop, ShipGlb(선박 GLB), ShipMarkings(선명·흘수 표시),
                   #   hullShape(선체 단면), City, SkylinePanorama
+  twin/overlays/  # ControlOverlay(실데이터 선박·횡풍·선석 띠), ReplayBar(관제일지 재생)
   lib/            # api, types, config, amplify, useWebSocket, acoustic,
-                  #   theme(밝은·어두운 화면), stats(통계 집계), useAbnormalEvents
+                  #   theme(밝은·어두운 화면), stats(통계 집계), useAbnormalEvents,
+                  #   northPort(북항 관제 보조 훅·규칙·예시 데이터)
 scripts/blender/  # ships.py(선박 GLB·굽기 아틀라스 생성), build-ships.sh(생성·meshopt·WebP 변환),
                   #   city_assets.py(파사드·원경 띠)
 public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB·굽기 아틀라스, credits.html)  wireframes/(screens 캡처)  tests/
@@ -148,7 +150,12 @@ public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB·굽기 �
   쪽에서 계류삭을 정면으로 보는 시점), 상세 슬라이드오버 오케스트레이션.
 - **`twin/Hud.tsx`** — 3D 장면 위 오버레이(경보 배너·범례·시계)와 오른쪽 열 패널(KPI 띠, AI 대응 가이드, 최근 이벤트)과 계류삭 행(`LineRow`, 사이드바에서 재사용).
 - **`components/AssistantChat.tsx`** — "AI 대응 가이드" 패널 아래쪽 대화. 질문은 `POST /v1/assistant/messages`로 보내고, 답변은 WebSocket `assistant.*` 프레임(`lib/assistantBus.ts`가 전달)으로 스트리밍 표시합니다. 시연 모드에서는 안내만 표시합니다. 기준 문서는 [`docs/docs/operations/ai-assistant.md`](../docs/docs/operations/ai-assistant.md)입니다.
-- **`components/MarinePanel.tsx`** — 오른쪽 열 "부산항 해양 실측" 패널. `GET /v1/port/marine`(국립해양조사원 부산 조위관측소)을 5분마다 조회하고 출처를 함께 표시합니다. 시연 모드에서는 조회하지 않습니다. 연동 규칙은 [`docs/docs/operations/port-open-data.md`](../docs/docs/operations/port-open-data.md)가 기준입니다.
+- **`components/MarinePanel.tsx`** — 오른쪽 열 "부산항 해양 실측" 패널. `GET /v1/port/marine`(국립해양조사원 부산 조위관측소)과 도선 풍속 기준(15 m/s) 상태를 표시합니다. 데이터는 `lib/northPort.ts`의 `useMarine`이 5분마다 조회하고, 시연 모드에서는 "예시" 데이터만 사용합니다. 연동 규칙은 [`docs/docs/operations/port-open-data.md`](../docs/docs/operations/port-open-data.md)가 기준입니다.
+- **`components/PortCallsPanel.tsx`** — "북항 재항 선박" 카드. 장기 계류(72시간 이상), 횡풍 노출, 선석 길이 적합성 배지를 표시합니다.
+- **`lib/northPort.ts`** — 북항 관제 보조 훅(`useMarine`, `usePortCalls`), 상태 라벨, 횡풍·선석 계산(백엔드 `north_port.py`와 같은 식), 시연 모드 예시 데이터.
+- **`twin/overlays/ControlOverlay.tsx`** — 3D 장면 안의 실데이터 선박(최대 6척, "실데이터 · 센서 없음"), 횡풍 노출 강조, 안벽 선석 길이 띠.
+- **`twin/overlays/ReplayBar.tsx`** — 관제일지 재생(`/?replay=<from>~<to>`): 기록을 한 건씩 넘기며 계류삭 위험 단계와 재항 선박을 그 시각 기준으로 표시.
+- **`features/ControlLog.tsx`** — 관제일지 화면(`/log`): 입출항·위험 판정·경보·선박 상태·도선 풍속 기준 변화, 기간·구분 필터, CSV 내보내기. 규칙은 [`docs/docs/operations/north-port-control.md`](../docs/docs/operations/north-port-control.md)가 기준입니다.
 - **`components/Shell.tsx`** — 화면 틀(상단바·사이드바·743px 이하 서랍), 선석 토글, 선박 목록, 테마 버튼.
 - **`features/Statistics.tsx` · `features/Report.tsx`** — 주의·위험 이벤트 최신 200건(`GET /v1/events?riskLevel=ABNORMAL&limit=200`)을 화면에서 집계. 기간 안 이벤트가 200건을 초과하면 누락 시작 시각을 안내합니다.
 - **`features/LineDetail.tsx`** — 계류삭 실시간 상세 + AE 이벤트 특징량(v2) 표시.

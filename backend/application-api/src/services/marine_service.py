@@ -17,6 +17,7 @@ from typing import Callable
 
 from clients import khoa_client
 from common.errors import AppError
+from services import north_port
 
 log = logging.getLogger(__name__)
 
@@ -57,12 +58,11 @@ def _ymd(d: datetime) -> str:
 
 
 def _latest_observations(fetch: Fetch, now: datetime) -> list[tuple[datetime, dict]]:
-    for day in (now, now - timedelta(days=1)):  # just after midnight today's list is empty
-        rows = fetch(OBS_PATH, {"obsCode": _station(), "reqDate": _ymd(day), "min": 10, "numOfRows": 300})
-        stamped = sorted(((t, r) for r in rows if (t := _ts(r.get("obsrvnDt"))) and t <= now), key=lambda x: x[0])
-        if stamped:
-            return stamped
-    return []
+    """Yesterday + today at 10-min steps: covers the last 24 h for threshold crossings and post-midnight trend."""
+    rows = []
+    for day in (now - timedelta(days=1), now):
+        rows += fetch(OBS_PATH, {"obsCode": _station(), "reqDate": _ymd(day), "min": 10, "numOfRows": 300})
+    return sorted(((t, r) for r in rows if (t := _ts(r.get("obsrvnDt"))) and t <= now), key=lambda x: x[0])
 
 
 def _next_tide(fetch: Fetch, now: datetime) -> dict | None:
@@ -107,6 +107,10 @@ def build(fetch: Fetch, now: datetime) -> dict:
         "currentSpeedMs": _num(latest.get("crsp")),
         "currentDirDeg": _num(latest.get("crdir")),
         "nextTide": _next_tide(fetch, now),
+        "pilotage": north_port.pilotage_status(_num(latest.get("wspd")), _num(latest.get("maxMmntWspd"))),
+        "pilotageEvents": north_port.wind_crossings(
+            [(t, _num(r.get("wspd")), _num(r.get("maxMmntWspd"))) for t, r in obs if t >= now - timedelta(hours=24)]
+        ),
         "fetchedAt": now.isoformat(),
         "stale": False,
     }

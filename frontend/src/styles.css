@@ -993,3 +993,25 @@ button, input, select, textarea { font-family: inherit; }
 .ai-input { resize: vertical; min-height: 64px; font-size: 15px; line-height: 1.5; }
 .ai-actions { display: flex; align-items: center; gap: 6px; }
 .ai-hint { flex: 1; color: var(--muted); font-size: 14px; }
+
+/* 북항 관제 보조: 도선 풍속 기준, 재항 선박 표시, 트윈 바람·재생, 관제일지 */
+.np-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 10px; font-size: 14px; color: var(--body); }
+.np-row .pn-sub { margin: 0; flex-basis: 100%; }
+.pc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.twin-wind {
+  position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: var(--r-md); background: var(--tw-glass); border: 1px solid var(--tw-hair); color: var(--tw-ink);
+}
+.twin-wind b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+.twin-wind span { font-size: 14px; color: var(--tw-ink-2); }
+.twin-wind .badge { font-style: normal; margin-left: 2px; }
+.twin-tag--real { border-style: dashed; }
+.twin-tag-flag { color: var(--caution) !important; font-weight: 700; }
+.twin-replay {
+  position: absolute; left: 12px; right: 12px; bottom: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; border-radius: var(--r-md); background: var(--tw-glass); border: 1px solid var(--tw-hair); color: var(--tw-ink); font-size: 14px;
+}
+.twin-replay input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--primary); }
+.twin-replay .num { font-variant-numeric: tabular-nums; }
+.log-tbl td { vertical-align: top; }
+.log-detail { display: block; color: var(--muted); font-size: 14px; }

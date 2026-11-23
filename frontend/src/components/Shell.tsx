@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  NotebookPen,
   Menu,
   Moon,
   Sun,
@@ -86,6 +87,7 @@ export function MainTabs() {
       {tab("/", <LayoutDashboard size={18} aria-hidden />, "대시보드", true)}
       {tab("/stats", <ChartColumn size={18} aria-hidden />, "통계")}
       {tab("/report", <FileText size={18} aria-hidden />, "리포트")}
+      {tab("/log", <NotebookPen size={18} aria-hidden />, "관제일지")}
       {tab("/events", <ListChecks size={18} aria-hidden />, "이벤트")}
     </nav>
   );

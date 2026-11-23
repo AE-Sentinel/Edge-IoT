@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from "three";
-import type { Bollard, LineStatus, Vessel } from "../lib/types";
+import type { Bollard, LineStatus, PortCallVessel, Vessel } from "../lib/types";
 
 /* World scale: 1 unit = 1 metre. Waterline at y=0. The quay runs along the
  * X axis with its edge at z=0; the sea occupies z>0, the yard/city z<0. */
@@ -60,7 +60,20 @@ export interface TwinLayout {
   approaches: ApproachPlan[];
   /** lineId → bollard id, for HUD "계류삭 ↔ 볼라드" mapping labels. */
   bollardByLine: Record<string, string>;
+  /** Port-MIS 실데이터 재항 선박(센서 없음): 관리 선박 바깥쪽 선석에 배치. */
+  contextShips: ContextPlacement[];
+  /** 자리가 없어 트윈에 표시하지 않은 실데이터 선박 수(카드에는 모두 표시). */
+  contextHidden: number;
 }
+
+export interface ContextPlacement extends ShipDims {
+  port: PortCallVessel;
+  x: number;
+  z: number;
+}
+
+/** 트윈에 함께 놓는 실데이터 선박 최대 수: 화면에서 관리 선박이 묻히지 않게 제한. */
+export const MAX_CONTEXT_SHIPS = 6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -125,6 +138,7 @@ export function computeTwinLayout(
   vessels: Vessel[],
   lines: LineStatus[],
   realBollards: Bollard[] = [],
+  portVessels: PortCallVessel[] = [],
 ): TwinLayout {
   const berthed = vessels
     .filter((v) => v.status === "BERTHED")
@@ -261,9 +275,26 @@ export function computeTwinLayout(
   }
 
   // ── quay slab spans all posts and hulls ─────────────────────────────────
+  // ── real Port-MIS ships: beyond the managed fleet, alternating right/left, never between managed hulls ──
+  const picked = [...portVessels]
+    .sort((a, b) => Number(!!b.longStay) - Number(!!a.longStay) || (b.arrivedAt ?? "").localeCompare(a.arrivedAt ?? ""))
+    .slice(0, MAX_CONTEXT_SHIPS);
+  const edges = ships.length
+    ? [Math.max(...ships.map((s) => s.x + s.length / 2)), Math.min(...ships.map((s) => s.x - s.length / 2))]
+    : [-HULL_GAP / 2, HULL_GAP / 2];
+  const contextShips: ContextPlacement[] = picked.map((port, i) => {
+    const length = clamp(port.loaEstimateM ?? 150, 60, 360);
+    const beam = clamp(length * 0.16, 11, 48);
+    const right = i % 2 === 0;
+    const x = right ? edges[0] + HULL_GAP + length / 2 : edges[1] - HULL_GAP - length / 2;
+    edges[right ? 0 : 1] = right ? x + length / 2 : x - length / 2;
+    return { port, x, z: FENDER_GAP + beam / 2, length, beam, deckY: clamp(length * 0.055, 6, 16), kind: port.kind };
+  });
+
   const spanX = [
     ...bollards.map((b) => b.x),
     ...ships.flatMap((s) => [s.x - s.length / 2, s.x + s.length / 2]),
+    ...contextShips.flatMap((s) => [s.x - s.length / 2, s.x + s.length / 2]),
     -210,
     210,
   ];
@@ -286,7 +317,10 @@ export function computeTwinLayout(
     return { vessel: v, ...d, curve, pathLen, speed: 9, route, holdX, holdZ };
   });
 
-  return { quayXMin, quayXMax, bollards, ships, moorings, approaches, bollardByLine };
+  return {
+    quayXMin, quayXMax, bollards, ships, moorings, approaches, bollardByLine,
+    contextShips, contextHidden: portVessels.length - contextShips.length,
+  };
 }
 
 export interface ApproachState {

@@ -197,8 +197,38 @@ export interface MarineContext {
   currentSpeedMs: number | null;
   currentDirDeg: number | null;
   nextTide: { type: "HIGH" | "LOW"; at: string; levelCm: number | null } | null;
+  /** 부산항도선사회 도선중단 기준(풍속 15 m/s) 대비 상태. 시정·UKC는 데이터 없음. */
+  pilotage: Pilotage;
+  pilotageEvents: { at: string; from: PilotageStatus; to: PilotageStatus; windMs: number | null; gustMs: number | null }[];
   fetchedAt: string;
   stale: boolean;
+}
+
+export type PilotageStatus = "NORMAL" | "APPROACHING" | "EXCEEDED" | "UNKNOWN";
+export interface Pilotage {
+  limitMs: number;
+  warnMs: number;
+  status: PilotageStatus;
+}
+export interface Exposure {
+  beamMs: number;
+  beamFraction: number;
+  offBerth: boolean;
+  high: boolean;
+}
+export type BerthCheckStatus = "PASS" | "MARGINAL" | "FAIL" | "UNKNOWN";
+export interface BerthCheck {
+  status: BerthCheckStatus;
+  requiredM: number | null;
+  berthM: number | null;
+}
+export interface Terminal {
+  key: string;
+  name: string;
+  quayM: number;
+  berths: number;
+  berthM: number;
+  seawardDeg: number;
 }
 
 /** GET /v1/port/calls: 해양수산부 Port-MIS 입출항 신고 기반 북항 화물선(서버 10분 캐시). */
@@ -212,6 +242,14 @@ export interface PortCallVessel {
   berth: string;
   arrivedAt: string | null;
   departureEta: string | null;
+  loaEstimateM: number | null;
+  beamEstimateM: number | null;
+  terminal: { name: string; berthM: number; seawardDeg: number } | null;
+  berthCheck: BerthCheck;
+  /** 재항 선박에만 있음 */
+  hoursInPort?: number;
+  longStay?: boolean;
+  exposure?: Exposure | null;
   event?: "ARRIVAL" | "DEPARTURE";
   at?: string;
 }
@@ -225,6 +263,38 @@ export interface PortCalls {
   truncated: boolean;
   fetchedAt: string;
   stale: boolean;
+  wind: { windSpeedMs: number | null; gustMs: number | null; windDirDeg: number | null; observedAt: string; pilotage: Pilotage } | null;
+  terminals: Terminal[];
+  defaultTerminal: string;
+  /** 시연 모드 예시 데이터 표시 */
+  sample?: boolean;
+}
+
+export type PortLogKind = "PORT_ARRIVAL" | "PORT_DEPARTURE" | "RISK_EVENT" | "ALERT" | "VESSEL_STATUS" | "WIND_THRESHOLD";
+export interface PortLogEntry {
+  at: string;
+  kind: PortLogKind;
+  source: "PORT_MIS" | "SENSOR" | "ALERT" | "MANAGED" | "KHOA";
+  title: string;
+  detail: string;
+  vesselName?: string;
+  callSign?: string;
+  berth?: string;
+  shipKind?: PortCallVessel["kind"];
+  grossTonnage?: number | null;
+  lineId?: string;
+  riskLevel?: RiskLevel;
+  riskScore?: number;
+  eventId?: string;
+  status?: PilotageStatus;
+}
+export interface PortLog {
+  from: string;
+  to: string;
+  entries: PortLogEntry[];
+  truncated: boolean;
+  unavailable: string[];
+  generatedAt: string;
 }
 
 export interface DashboardSummary {

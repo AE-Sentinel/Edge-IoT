@@ -16,13 +16,14 @@ from typing import Callable
 
 from clients import port_mis_client
 from common.errors import AppError
+from services import marine_service, north_port
 
 log = logging.getLogger(__name__)
 
 KST = timezone(timedelta(hours=9))
 CACHE_TTL_SEC = 600
-WINDOW_DAYS = 7
-MAX_PAGES = 30  # 1,500 reports; Busan files roughly 100-200 a day incl. barges
+WINDOW_DAYS = 14  # long-stay (72 h+) vessels need more than a week of arrivals; ~1,300 reports
+MAX_PAGES = 40  # 2,000 reports; Busan files roughly 100 a day incl. barges
 RECENT_HOURS = 24
 PORT_CALLS_UNAVAILABLE = "PORT_CALLS_UNAVAILABLE"
 
@@ -69,7 +70,7 @@ def _pick(details: list[dict], kind: str) -> dict | None:
 
 
 def summarize(calls: list[dict], now: datetime) -> dict:
-    in_port, recent, seen = [], [], set()
+    in_port, events, seen = [], [], set()
     since = now - timedelta(hours=RECENT_HOURS)
     for c in calls:
         key = (c.get("clsgn"), c.get("etryptYear"), c.get("etryptCo"))
@@ -98,15 +99,23 @@ def summarize(calls: list[dict], now: datetime) -> dict:
             "departureEta": (_dt(arrival.get("tkoffPrrrnDt", "")) or _dt((departure or {}).get("tkoffPrrrnDt", ""))),
         }
         vessel["departureEta"] = vessel["departureEta"].isoformat() if vessel["departureEta"] else None
+        dims = north_port.estimate_dims(vessel["grossTonnage"])
+        term = north_port.terminal_for(vessel["berth"])
+        vessel["loaEstimateM"], vessel["beamEstimateM"] = dims or (None, None)
+        vessel["terminal"] = term and {k: term[k] for k in ("name", "berthM", "seawardDeg")}
+        vessel["berthCheck"] = north_port.berth_check(*(dims or (None, None)), term and term["berthM"])
         if arrived_at and arrived_at <= now and not (departed_at and departed_at <= now):
-            in_port.append(vessel)
-        if arrived_at and since <= arrived_at <= now:
-            recent.append({**vessel, "event": "ARRIVAL", "at": arrived_at.isoformat()})
-        if departed_at and since <= departed_at <= now:
-            recent.append({**vessel, "event": "DEPARTURE", "at": departed_at.isoformat()})
+            hours = north_port.hours_between(arrived_at, now)
+            in_port.append({**vessel, "hoursInPort": hours, "longStay": hours >= north_port.LONG_STAY_HOURS})
+        if arrived_at and arrived_at <= now:
+            events.append({**vessel, "event": "ARRIVAL", "at": arrived_at.isoformat()})
+        if departed_at and departed_at <= now:
+            events.append({**vessel, "event": "DEPARTURE", "at": departed_at.isoformat()})
     in_port.sort(key=lambda v: v["arrivedAt"] or "", reverse=True)
-    recent.sort(key=lambda e: e["at"], reverse=True)
-    return {"inPort": in_port, "recent": recent[:20]}
+    events.sort(key=lambda e: e["at"], reverse=True)
+    since_iso = since.replace(microsecond=0).isoformat()  # events carry second-precision +09:00 stamps
+    recent = [e for e in events if e["at"] >= since_iso]
+    return {"inPort": in_port, "recent": recent[:20], "events": events}
 
 
 def _collect(page: Page) -> tuple[list[dict], bool]:
@@ -161,3 +170,25 @@ def port_calls(page: Page | None = None, clock: Callable[[], float] = time.time)
         raise AppError(PORT_CALLS_UNAVAILABLE, "부산항 입출항 신고 데이터를 가져오지 못했습니다.", 503) from exc
     _cache.update(at=t, value=value)
     return value
+
+
+def port_calls_view() -> dict:
+    """``port_calls`` plus live beam-wind exposure (marine cache) and the terminal table, without the log events."""
+    value = port_calls()
+    try:
+        marine = marine_service.marine_context()
+    except AppError:
+        marine = None
+    wind = marine and {k: marine.get(k) for k in ("windSpeedMs", "gustMs", "windDirDeg", "observedAt", "pilotage")}
+    default = north_port.terminal_for(north_port.DEFAULT_TERMINAL)
+
+    def exposed(v: dict) -> dict:
+        seaward = (v.get("terminal") or default)["seawardDeg"]
+        return {**v, "exposure": marine and north_port.exposure(marine.get("windSpeedMs"), marine.get("windDirDeg"), seaward)}
+
+    out = {k: v for k, v in value.items() if k != "events"}
+    out["inPort"] = [exposed(v) for v in value["inPort"]]
+    out["wind"] = wind
+    out["terminals"] = [north_port.terminal_for(t["key"]) for t in north_port.TERMINALS]
+    out["defaultTerminal"] = north_port.DEFAULT_TERMINAL
+    return out
