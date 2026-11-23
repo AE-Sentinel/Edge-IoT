@@ -41,6 +41,7 @@ import {
 import { Workers } from "./Workers";
 import { QuayFixtures } from "./models/QuayFixtures";
 import { QuaySurface } from "./models/QuaySurface";
+import { CRANE_LIGHTS, StsCrane } from "./models/StsCrane";
 import { BOLLARD_EYE, chainGeometry, isSensorLine, SensorStation, useRopeInflate } from "./models/MooringRig";
 
 /* ────────────────────────── shared helpers ─────────────────────────────── */
@@ -459,38 +460,18 @@ function HarborBridge() {
 function Crane({ x }: { x: number }) {
   const day = useContext(DayCtx);
   const night = 1 - day;
-  const steel = (
-    <meshStandardMaterial color={mixHex("#3a4c61", "#5e7188", day)} roughness={0.8} metalness={0.25} />
-  );
   return (
     <group position={[x, QUAY_TOP, 0]}>
-      {[-11, 11].map((lx) =>
-        [-6, -36].map((lz) => (
-          <mesh key={`${lx}:${lz}`} position={[lx, 23, lz]}>
-            <boxGeometry args={[3.2, 46, 3.2]} />
-            {steel}
-          </mesh>
-        )),
-      )}
-      {/* portal machinery house */}
-      <mesh position={[0, 49, -21]}>
-        <boxGeometry args={[27, 8, 34]} />
-        {steel}
-      </mesh>
-      {/* boom over the berth */}
-      <mesh position={[0, 55, 8]}>
-        <boxGeometry args={[5, 3, 96]} />
-        {steel}
-      </mesh>
-      {/* operator cab */}
-      <mesh position={[0, 50.5, 6]}>
-        <boxGeometry args={[4.5, 4, 5]} />
+      <StsCrane />
+      {/* operator cab window band (seaward face) */}
+      <mesh position={CRANE_LIGHTS.cab}>
+        <boxGeometry args={[3.2, 1.2, 0.1]} />
         <meshStandardMaterial color="#22303e" emissive="#ffd98a" emissiveIntensity={0.5 * night} />
       </mesh>
       {night > 0.15 && (
         <>
-          <Glow position={[0, 58, 54]} color="#ffc07a" scale={12} opacity={0.7 * night} />
-          <Glow position={[0, 60, -21]} color="#cfe3ff" scale={14} opacity={0.4 * night} />
+          <Glow position={CRANE_LIGHTS.boomTip} color="#ffc07a" scale={12} opacity={0.7 * night} />
+          <Glow position={CRANE_LIGHTS.house} color="#cfe3ff" scale={14} opacity={0.4 * night} />
         </>
       )}
     </group>
