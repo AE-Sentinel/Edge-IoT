@@ -64,6 +64,17 @@ export interface TwinLayout {
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+/** Snap-back ring radius (m) — one rule for the drawn ring and worker evacuation. */
+export const snapbackRadius = (line: Pick<LineStatus, "snapbackZone">) =>
+  clamp(line.snapbackZone?.radiusMeters ?? 30, 10, 80);
+
+/** Quay crane X positions — shared by the crane models and worker obstacle avoidance. */
+export function craneXs(quayXMin: number, quayXMax: number): number[] {
+  const width = quayXMax - quayXMin + 160;
+  const n = Math.max(2, Math.min(5, Math.floor(width / 240)));
+  return Array.from({ length: n }, (_, i) => quayXMin + 90 + ((width - 180) / Math.max(1, n - 1)) * i);
+}
+
 function shipKind(vesselType?: string | null): ShipKind {
   const t = (vesselType ?? "").toLowerCase();
   if (/container|컨테이너/.test(t)) return "container";

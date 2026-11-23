@@ -27,8 +27,10 @@ import {
 import {
   approachState,
   BOLLARD_Z,
+  craneXs,
   QUAY_DEPTH,
   QUAY_TOP,
+  snapbackRadius,
   type ApproachPlan,
   type BollardSpot,
   type MooringPlacement,
@@ -36,6 +38,7 @@ import {
   type ShipPlacement,
   type TwinLayout,
 } from "./layout";
+import { Workers } from "./Workers";
 
 /* ────────────────────────── shared helpers ─────────────────────────────── */
 
@@ -542,10 +545,7 @@ function Quay({ layout }: { layout: TwinLayout }) {
     place(fenderRef.current, fenderXs.map((x) => [x, 1.3, 0.4]));
   }, [bollards, fenderXs]);
 
-  const craneXs = useMemo(() => {
-    const n = Math.max(2, Math.min(5, Math.floor(width / 240)));
-    return range(n).map((i) => quayXMin + 90 + ((width - 180) / Math.max(1, n - 1)) * i);
-  }, [quayXMin, width]);
+  const cranes = useMemo(() => craneXs(quayXMin, quayXMax), [quayXMin, quayXMax]);
 
   const mastXs = useMemo(() => {
     const xs: number[] = [];
@@ -580,7 +580,7 @@ function Quay({ layout }: { layout: TwinLayout }) {
         <meshStandardMaterial color="#1c2126" metalness={0.55} roughness={0.5} />
       </instancedMesh>
       {/* container cranes + yard + light masts */}
-      {craneXs.map((x) => (
+      {cranes.map((x) => (
         <Crane key={x} x={x} />
       ))}
       <ContainerYard xMin={quayXMin} xMax={quayXMax} />
@@ -966,12 +966,11 @@ function ApproachingShip({
 /* ────────────────────────── mooring lines & zones ──────────────────────── */
 
 /** Snap-back danger radius drawn on the quay around the bollard. */
-function DangerZone({ x, radius }: { x: number; radius: number }) {
+function DangerZone({ x, radius: r }: { x: number; radius: number }) {
   const ring = useRef<THREE.Mesh>(null);
   const wave = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
   const beacon = useRef<THREE.Mesh>(null);
-  const r = Math.min(80, Math.max(10, radius));
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
@@ -1234,7 +1233,7 @@ function BollardMarker({
           </div>
         </Html>
       )}
-      {danger && <DangerZone x={0} radius={danger.snapbackZone?.radiusMeters ?? 30} />}
+      {danger && <DangerZone x={0} radius={snapbackRadius(danger)} />}
     </group>
   );
 }
@@ -1339,6 +1338,16 @@ export function PortScene({
     }
     return m;
   }, [lines]);
+  const dangerZones = useMemo(
+    () =>
+      layout.bollards.flatMap((post) => {
+        const danger = post.bollardId
+          ? linesByBollardId.get(post.bollardId)?.find((l) => effectiveRisk(l) === "DANGER")
+          : undefined;
+        return danger ? [{ x: post.x, z: BOLLARD_Z, r: snapbackRadius(danger) }] : [];
+      }),
+    [layout.bollards, linesByBollardId],
+  );
   const vesselRisk = useMemo(() => {
     const m = new Map<string, RiskLevel>();
     for (const l of lines) {
@@ -1424,6 +1433,8 @@ export function PortScene({
           onSelect={() => post.bollardId && onSelectBollard(post.bollardId)}
         />
       ))}
+
+      <Workers layout={layout} lines={lines} zones={dangerZones} />
 
       <OrbitControls
         makeDefault
