@@ -7,7 +7,9 @@ export const QUAY_TOP = 3; // quay deck height above the waterline
 export const QUAY_DEPTH = 260; // quay apron depth (edge → yard)
 // Wide enough that each ship's bollard cluster spans its hull — keeps the
 // anti-overlap pass from dragging hulls away from their own bollards.
-export const BOLLARD_SPACING = 60; // metres between adjacent quay posts
+export const BOLLARD_SPACING = 30; // metres between quay posts with no ship (North Port posts ~20–30 m apart)
+const SHIP_SPAN = 1.1; // a ship's posts spread over 1.1 × LOA: head/stern lines lead just past the ends
+const SHIP_GAP = 30; // quay between a ship's post span and the next post or span (m)
 export const BOLLARD_Z = -2; // bollard row, 2 m in from the quay edge
 const FENDER_GAP = 2.5; // hull stand-off from the quay wall
 const QUAY_MARGIN = 140; // quay extends past the outermost ship
@@ -149,58 +151,6 @@ export function computeTwinLayout(
     .filter((v) => v.status === "APPROACHING")
     .sort((a, b) => a.vesselId.localeCompare(b.vesselId));
 
-  // ── quay posts = the real bollards. A bollard with ``twinSlot`` is pinned
-  //    to that post number (1-based); the rest fill the remaining slots in
-  //    (berth, quay-position) order. ──────────────────────────────────────
-  const sortedBollards = [...realBollards].sort(
-    (a, b) =>
-      a.berthId.localeCompare(b.berthId) ||
-      a.positionM - b.positionM ||
-      a.bollardId.localeCompare(b.bollardId),
-  );
-  let bollards: BollardSpot[];
-  if (sortedBollards.length > 0) {
-    const pinned = new Map<number, Bollard>(); // slot index (0-based) → bollard
-    const rest: Bollard[] = [];
-    for (const b of sortedBollards) {
-      const slot = b.twinSlot != null && b.twinSlot >= 1 ? b.twinSlot - 1 : null;
-      if (slot != null && !pinned.has(slot)) pinned.set(slot, b);
-      else rest.push(b);
-    }
-    const totalSlots = Math.max(
-      sortedBollards.length,
-      ...[...pinned.keys()].map((s) => s + 1),
-    );
-    const slotted: (Bollard | undefined)[] = Array.from({ length: totalSlots });
-    for (const [slot, b] of pinned) slotted[slot] = b;
-    let cursor = 0;
-    for (const b of rest) {
-      while (slotted[cursor] !== undefined) cursor++;
-      slotted[cursor] = b;
-    }
-    bollards = slotted.flatMap((b, i) =>
-      b
-        ? [
-            {
-              id: b.bollardId,
-              x: (i - (totalSlots - 1) / 2) * BOLLARD_SPACING,
-              label: b.label || b.bollardId,
-              bollardId: b.bollardId,
-            },
-          ]
-        : [],
-    );
-  } else {
-    bollards = Array.from({ length: 16 }, (_, i) => ({
-      id: `B-${String(i + 1).padStart(2, "0")}`,
-      x: (i - 7.5) * BOLLARD_SPACING,
-      label: `B-${String(i + 1).padStart(2, "0")}`,
-      bollardId: null as string | null,
-    }));
-  }
-  const postByBollardId = new Map<string, BollardSpot>();
-  for (const p of bollards) if (p.bollardId) postByBollardId.set(p.bollardId, p);
-
   // moored lines grouped per vessel
   const linesByVessel = new Map<string, LineStatus[]>();
   for (const l of lines) {
@@ -210,37 +160,114 @@ export function computeTwinLayout(
     linesByVessel.set(l.vesselId, arr);
   }
 
-  // ── each berthed ship sits in front of the bollards its lines map to ────
+  // ── quay posts in slot order: real bollards (``twinSlot`` pins a 1-based post
+  //    number, the rest fill free slots in berth/quay-position order) or 16
+  //    placeholder posts. An empty pinned slot keeps its gap. ────────────────
+  type Post = { id: string; label: string; bollardId: string | null };
+  let slots: (Post | undefined)[];
+  const sortedBollards = [...realBollards].sort(
+    (a, b) =>
+      a.berthId.localeCompare(b.berthId) ||
+      a.positionM - b.positionM ||
+      a.bollardId.localeCompare(b.bollardId),
+  );
+  if (sortedBollards.length > 0) {
+    const pinned = new Map<number, Bollard>(); // slot index (0-based) → bollard
+    const rest: Bollard[] = [];
+    for (const b of sortedBollards) {
+      const slot = b.twinSlot != null && b.twinSlot >= 1 ? b.twinSlot - 1 : null;
+      if (slot != null && !pinned.has(slot)) pinned.set(slot, b);
+      else rest.push(b);
+    }
+    const totalSlots = Math.max(sortedBollards.length, ...[...pinned.keys()].map((s) => s + 1));
+    const slotted: (Bollard | undefined)[] = Array.from({ length: totalSlots });
+    for (const [slot, b] of pinned) slotted[slot] = b;
+    let cursor = 0;
+    for (const b of rest) {
+      while (slotted[cursor] !== undefined) cursor++;
+      slotted[cursor] = b;
+    }
+    slots = slotted.map((b) => (b ? { id: b.bollardId, label: b.label || b.bollardId, bollardId: b.bollardId } : undefined));
+  } else {
+    slots = Array.from({ length: 16 }, (_, i) => {
+      const id = `B-${String(i + 1).padStart(2, "0")}`;
+      return { id, label: id, bollardId: null };
+    });
+  }
+
+  // ── post spacing follows the ships: each berthed ship's posts spread evenly
+  //    over SHIP_SPAN × its LOA, free posts sit BOLLARD_SPACING apart ─────────
+  const ownerOf = new Map<string, string>(); // bollardId → berthed vessel using it
+  for (const v of berthed)
+    for (const l of linesByVessel.get(v.vesselId) ?? [])
+      if (l.bollardId && !ownerOf.has(l.bollardId)) ownerOf.set(l.bollardId, v.vesselId);
+  const ownerAt = (i: number) => (slots[i]?.bollardId ? ownerOf.get(slots[i]!.bollardId!) : undefined);
+  const range = new Map<string, [number, number]>(); // vesselId → first/last slot
+  slots.forEach((_, i) => {
+    const o = ownerAt(i);
+    if (o) range.set(o, [range.get(o)?.[0] ?? i, i]);
+  });
+  const dimsOf = new Map(berthed.map((v) => [v.vesselId, shipDims(v)]));
+  const postX: number[] = new Array(slots.length).fill(0);
+  const spanCentre = new Map<string, number>(); // vesselId → hull centre from its post span
+  let cursor = 0;
+  let started = false;
+  const next = (gap: number) => {
+    const at = started ? cursor + gap : cursor;
+    started = true;
+    return at;
+  };
+  for (let i = 0; i < slots.length; ) {
+    const o = ownerAt(i);
+    const r = o ? range.get(o) : undefined;
+    if (o && r && r[0] === i && !spanCentre.has(o)) {
+      const w = SHIP_SPAN * dimsOf.get(o)!.length;
+      const start = next(SHIP_GAP);
+      const k = r[1] - r[0] + 1; // a post of another ship inside this range stays under this hull
+      for (let j = r[0]; j <= r[1]; j++) postX[j] = k === 1 ? start + w / 2 : start + (w * (j - r[0])) / (k - 1);
+      spanCentre.set(o, start + w / 2);
+      cursor = start + w;
+      i = r[1] + 1;
+    } else {
+      postX[i] = next(BOLLARD_SPACING);
+      cursor = postX[i];
+      i++;
+    }
+  }
+  const bollards: BollardSpot[] = slots.flatMap((p, i) => (p ? [{ ...p, x: postX[i] }] : []));
+  const postByBollardId = new Map<string, BollardSpot>();
+  for (const p of bollards) if (p.bollardId) postByBollardId.set(p.bollardId, p);
+
+  // ── berthed ships: centred on their post span; interleaved ships fall back to
+  //    their posts' mean, ships without posts continue down the quay ─────────
   const ships: ShipPlacement[] = [];
-  let fallbackSlot = 0;
   for (const v of berthed) {
-    const d = shipDims(v);
-    const vlines = linesByVessel.get(v.vesselId) ?? [];
-    const xs = vlines
+    const d = dimsOf.get(v.vesselId)!;
+    const xs = (linesByVessel.get(v.vesselId) ?? [])
       .map((l) => (l.bollardId ? postByBollardId.get(l.bollardId)?.x : undefined))
       .filter((x): x is number => x != null);
-    const x = xs.length ? xs.reduce((s, a) => s + a, 0) / xs.length : (fallbackSlot++ - 0.5) * 180;
+    let x = spanCentre.get(v.vesselId) ?? (xs.length ? xs.reduce((s, a) => s + a, 0) / xs.length : undefined);
+    if (x == null) {
+      x = next(SHIP_GAP) + d.length / 2;
+      cursor = x + d.length / 2;
+    }
     ships.push({ vessel: v, ...d, x, z: FENDER_GAP + d.beam / 2 });
   }
 
-  // ── keep hulls from overlapping: 1D separation pass along the quay ──────
-  //    Ships are placed in front of their bollards, but two vessels whose
-  //    bollard clusters are close can have intersecting hulls. Push adjacent
-  //    hulls apart to a clear gap, then recentre so the fleet keeps sitting
-  //    over its bollards instead of drifting down-quay.
+  // ── recentre the quay on x = 0 so the default camera frames it ─────────────
+  const ext = [...bollards.map((b) => b.x), ...ships.flatMap((s) => [s.x - s.length / 2, s.x + s.length / 2])];
+  const mid = ext.length ? (Math.min(...ext) + Math.max(...ext)) / 2 : 0;
+  for (const b of bollards) b.x -= mid;
+  for (const s of ships) s.x -= mid;
+
+  // ── safety net: hulls of interleaved ships may still meet; push apart ─────
   const HULL_GAP = 26; // clear water between neighbouring hulls (m)
   if (ships.length > 1) {
     ships.sort((a, b) => a.x - b.x);
-    const meanBefore = ships.reduce((s, sh) => s + sh.x, 0) / ships.length;
     for (let i = 1; i < ships.length; i++) {
-      const prev = ships[i - 1];
-      const cur = ships[i];
-      const minGap = prev.length / 2 + cur.length / 2 + HULL_GAP;
-      if (cur.x - prev.x < minGap) cur.x = prev.x + minGap;
+      const minGap = ships[i - 1].length / 2 + ships[i].length / 2 + HULL_GAP;
+      if (ships[i].x - ships[i - 1].x < minGap) ships[i].x = ships[i - 1].x + minGap;
     }
-    const meanAfter = ships.reduce((s, sh) => s + sh.x, 0) / ships.length;
-    const shift = meanBefore - meanAfter;
-    for (const sh of ships) sh.x += shift;
   }
 
   // ── mooring ropes: fan along the hull to each line's bollard post ───────
