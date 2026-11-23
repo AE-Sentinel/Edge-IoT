@@ -83,11 +83,14 @@ function shipKind(vesselType?: string | null): ShipKind {
   return "generic";
 }
 
-/** Half-beam (m) of the hull plan at `dx` from midship — mirrors the shape in
- *  PortScene `useHullGeometry` (flat side, quadratic bow from 0.3·L/2, 8 m stern round). */
+/** Half-beam (m) of the hull plan at `dx` from midship at and above 0.5·deckY — the
+ *  plan the Blender ship GLBs are built on (`scripts/blender/ships.py` `half_beam`):
+ *  flat side, quadratic bow from 0.3·L/2, stern round over 0.08·L/2. Every term is
+ *  proportional to L or B so the plan survives the GLB's per-axis runtime scaling. */
 export function hullHalfBeamAt(dx: number, length: number, beam: number): number {
   const hl = length / 2;
   const hb = beam / 2;
+  const sr = hl * 0.08; // stern round length
   if (dx >= hl * 0.3) {
     // bow curve (0.3hl,-hb) → ctrl (0.78hl,-0.9hb) → (hl,0); x(t) increases monotonically
     let lo = 0;
@@ -100,9 +103,9 @@ export function hullHalfBeamAt(dx: number, length: number, beam: number): number
     const t = lo;
     return (1 - t) * (1 - t) * hb + 2 * (1 - t) * t * 0.9 * hb;
   }
-  if (dx <= -hl + 8) {
-    // stern round (-hl,0) → ctrl (-hl,-0.9hb) → (-hl+8,-hb): x(t) = -hl + 8t²
-    const t = Math.sqrt(clamp((dx + hl) / 8, 0, 1));
+  if (dx <= -hl + sr) {
+    // stern round (-hl,0) → ctrl (-hl,-0.9hb) → (-hl+sr,-hb): x(t) = -hl + sr·t²
+    const t = Math.sqrt(clamp((dx + hl) / sr, 0, 1));
     return 2 * (1 - t) * t * 0.9 * hb + t * t * hb;
   }
   return hb;
