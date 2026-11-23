@@ -2,8 +2,8 @@ import { useContext, useMemo } from "react";
 import { Html, Line } from "@react-three/drei";
 import { ShipGlb } from "../models/ShipGlb";
 import { DayCtx } from "../PortScene";
-import { QUAY_TOP, type TwinLayout } from "../layout";
-import { SCENE_RISK } from "../palette";
+import { BOLLARD_Z, QUAY_TOP, type ContextPlacement, type TwinLayout } from "../layout";
+import { ACCENT, SCENE_RISK } from "../palette";
 import { BERTH_TONE, berthCheck, exposureFor, terminalFor } from "../../lib/northPort";
 import type { BerthCheck, Exposure, MarineContext, PortCalls } from "../../lib/types";
 
@@ -50,15 +50,33 @@ function BerthStrip({ hull }: { hull: Hull }) {
   );
 }
 
+/** 접안 등록 중 볼라드 선택 표시: 후보는 옅은 링, 선택은 진한 링. */
+function PickRing({ x, selected }: { x: number; selected: boolean }) {
+  return (
+    <mesh position={[x, QUAY_TOP + 0.09, BOLLARD_Z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={50}>
+      <ringGeometry args={selected ? [2.6, 3.6, 40] : [2.8, 3.3, 40]} />
+      <meshBasicMaterial color={ACCENT} transparent opacity={selected ? 0.95 : 0.45} depthWrite={false} depthTest={false} />
+    </mesh>
+  );
+}
+
+const cursor = (on: boolean) => (document.body.style.cursor = on ? "pointer" : "");
+
 /** 관제 보조 표시: Port-MIS 실데이터 선박(센서 없음), 바람 노출 강조, 선석 길이 점검. */
 export function ControlOverlay({
   layout,
   marine,
   portCalls,
+  onSelect,
+  pick,
 }: {
   layout: TwinLayout;
   marine: MarineContext | null;
   portCalls: PortCalls | null;
+  /** 실데이터 선박 클릭(접안 등록 카드 열기). */
+  onSelect?: (c: ContextPlacement) => void;
+  /** 접안 등록 중 볼라드 후보·선택. */
+  pick?: { candidates: string[]; selected: string[] } | null;
 }) {
   const day = useContext(DayCtx);
   const terminals = portCalls?.terminals ?? [];
@@ -89,7 +107,19 @@ export function ControlOverlay({
   return (
     <group>
       {layout.contextShips.map((c) => (
-        <group key={`pm-${c.port.callSign}`} position={[c.x, 0, c.z]}>
+        <group
+          key={`pm-${c.port.callSign}`}
+          position={[c.x, 0, c.z]}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect?.(c);
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            if (onSelect) cursor(true);
+          }}
+          onPointerOut={() => cursor(false)}
+        >
           <ShipGlb dims={c} seed={hash(c.port.callSign) % 97} day={day} />
           <Html position={[0, c.deckY * 2.4 + 8, 0]} center zIndexRange={[6, 0]} style={{ pointerEvents: "none" }}>
             <div className="twin-tag twin-tag--real">
@@ -104,6 +134,10 @@ export function ControlOverlay({
       {hulls.map((h) => (
         <BerthStrip key={`bs-${h.key}`} hull={h} />
       ))}
+      {pick &&
+        layout.bollards
+          .filter((b) => b.bollardId && pick.candidates.includes(b.bollardId))
+          .map((b) => <PickRing key={`pk-${b.id}`} x={b.x} selected={pick.selected.includes(b.bollardId!)} />)}
     </group>
   );
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Siren } from "lucide-react";
 import { api } from "../lib/api";
-import type { Bollard, LineStatus, LiveData, PortLogEntry } from "../lib/types";
+import type { Bollard, LineStatus, LiveData, MooringOps, PortLogEntry } from "../lib/types";
 import { VesselDetail } from "../components/VesselDetail";
 import { BollardDetail } from "../components/BollardDetail";
 import { BollardForm } from "../components/BollardForm";
@@ -15,8 +15,25 @@ import { MarinePanel } from "../components/MarinePanel";
 import { PortCallsPanel } from "../components/PortCallsPanel";
 import { berthCheck, terminalFor, useMarine, usePortCalls } from "../lib/northPort";
 import { ControlOverlay } from "./overlays/ControlOverlay";
+import { RealVesselCard } from "./overlays/RealVesselCard";
+import { bollardCandidates, isRegistered, registerAndMoor, type RegisterForm } from "../lib/realVesselMooring";
 import { ReplayBar, replayLines, replayState } from "./overlays/ReplayBar";
-import { approachState, computeTwinLayout, BOLLARD_Z, QUAY_TOP } from "./layout";
+import { approachState, computeTwinLayout, BOLLARD_SPACING, BOLLARD_Z, QUAY_TOP, type ContextPlacement } from "./layout";
+
+/** 실데이터 선박 접안 등록(운영): 기존 REST API(선박 생성, 계류삭 생성·수정)를 그대로 사용. 새 계류삭은 센서 미연결. */
+const apiMooringOps: MooringOps = {
+  createVessel: (body) => api.createVessel(body),
+  attachLine: (lineId, vesselId) => api.updateLine(lineId, { vesselId }),
+  createLine: (body) => api.createLine({ ...body, sensorMode: "PENDING" }),
+};
+
+/** 홋줄 관제 시점: 안벽(볼라드) 쪽에서 배를 바라봐 계류삭이 선체에 가리지 않고 정면으로 보이게 함.
+ *  시선 타겟은 볼라드–선체 사이 계류삭 구간, 카메라는 그 반대편(안벽/야드 쪽, -z) 위쪽. */
+function quayView(s: { x: number; z: number; beam: number; length: number; deckY: number }, key: number): FocusHandle {
+  const midZ = (BOLLARD_Z + (s.z - s.beam / 2 + 0.4)) / 2;
+  const cam = [s.x - s.length * 0.06, QUAY_TOP + s.deckY + 48, BOLLARD_Z - (95 + s.beam * 1.1)] as const;
+  return { key, get: () => [s.x, QUAY_TOP + s.deckY * 0.55, midZ] as const, cam: () => cam };
+}
 
 /** 관제 대시보드(_maestro 구성): KPI 띠 + [3D 트윈 카드 | 오른쪽 열(AI 대응 가이드·계류삭·최근 이벤트)].
  *  선택 선박은 주소 `?vessel=`로 공유해 사이드바·선석 토글·3D 장면이 같은 값을 사용. */
@@ -53,7 +70,13 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     [replayLog, replayIdx, portCalls.data],
   );
   const sceneLines = useMemo(() => (replay ? replayLines(lines, replay.risk) : lines), [replay, lines]);
-  const portVessels = replay ? replay.vessels : portCalls.data?.inPort ?? [];
+  // 관리 선박으로 등록(출항 전)된 실데이터 선박은 실데이터 목록·트윈에서 뺌(중복 표시 방지)
+  const realOnly = useMemo(
+    () => (portCalls.data?.inPort ?? []).filter((v) => !isRegistered(v, vessels)),
+    [portCalls.data, vessels],
+  );
+  const portCallsView = useMemo(() => portCalls.data && { ...portCalls.data, inPort: realOnly }, [portCalls.data, realOnly]);
+  const portVessels = replay ? replay.vessels : realOnly;
   const exitReplay = () =>
     setParams(
       (prev) => {
@@ -85,6 +108,10 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
   const [lineModal, setLineModal] = useState<{ presetBollardId?: string; lockBollard?: boolean } | null>(null);
   const [eventId, setEventId] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
+  // 실데이터 선박 접안 등록: 고른 선박(배치 스냅숏), 볼라드 고르기 모드, 고른 볼라드
+  const [realSel, setRealSel] = useState<ContextPlacement | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const [focus, setFocus] = useState<FocusHandle | null>(null);
   const focusSeq = useRef(0);
 
@@ -136,19 +163,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     (vesselId: string) => {
       const ship = layout.ships.find((s) => s.vessel.vesselId === vesselId);
       if (ship) {
-        // 홋줄 관제 시점: 안벽(볼라드) 쪽에서 배를 바라봐 계류삭이 선체에 가리지
-        // 않고 정면으로 보이게 한다. 시선 타겟은 볼라드–선체 사이 계류삭 구간,
-        // 카메라는 그 반대편(안벽/야드 쪽, -z) 위쪽에 둔다.
-        const fairleadZ = ship.z - ship.beam / 2 + 0.4;
-        const midZ = (BOLLARD_Z + fairleadZ) / 2;
-        const camX = ship.x - ship.length * 0.06;
-        const camY = QUAY_TOP + ship.deckY + 48;
-        const camZ = BOLLARD_Z - (95 + ship.beam * 1.1);
-        setFocus({
-          key: ++focusSeq.current,
-          get: () => [ship.x, QUAY_TOP + ship.deckY * 0.55, midZ] as const,
-          cam: () => [camX, camY, camZ] as const,
-        });
+        setFocus(quayView(ship, ++focusSeq.current));
         return;
       }
       const plan = layout.approaches.find((p) => p.vessel.vesselId === vesselId);
@@ -216,6 +231,8 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        setRealSel(null);
+        setPicking(false);
         setSelectedVesselId(null);
         setSelectedLineId(null);
         setSelectedBollardId(null);
@@ -233,6 +250,32 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
       ? "접안 대기 중"
       : `잔여 ${(st.distM / 1000).toFixed(1)} km · 도착 예정 ${Math.max(1, Math.ceil(st.etaSec / 60))}분`;
   };
+
+  const candidates = useMemo(
+    () => (realSel ? bollardCandidates(layout.bollards, bollards, lines, realSel.x, realSel.length, BOLLARD_SPACING) : []),
+    [realSel, layout.bollards, bollards, lines],
+  );
+  const openReal = (c: ContextPlacement) => {
+    setRealSel(c);
+    setPicked([]);
+    setPicking(false);
+    setSelectedBollardId(null);
+    setFocus(quayView(c, ++focusSeq.current));
+  };
+  const closeReal = () => {
+    setRealSel(null);
+    setPicking(false);
+    setPicked([]);
+  };
+  const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const submitReal = async (form: RegisterForm) => {
+    const r = await registerAndMoor(live.mooring ?? apiMooringOps, realSel!.port, form, candidates.filter((c) => picked.includes(c.bollardId)));
+    reload();
+    return r;
+  };
+  const berthOptions = [...new Set([realSel?.port.berth, ...bollards.map((b) => b.berthId), ...vessels.map((v) => v.berthId)])].filter(
+    (b): b is string => !!b,
+  );
 
   const detailVessel = vessels.find((v) => v.vesselId === detailVesselId) ?? null;
   const selectedLine = selectedLineId ? lines.find((l) => l.lineId === selectedLineId) ?? null : null;
@@ -289,16 +332,49 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
                   onSelectVessel={focusVessel}
                   onSelectLine={openLine}
                   onSelectBollard={(id) => {
+                    // 접안 등록 중에는 볼라드 클릭이 연결할 볼라드 고르기
+                    if (picking) {
+                      if (candidates.some((c) => c.bollardId === id)) togglePick(id);
+                      return;
+                    }
                     setSelectedBollardId(id);
                     setSelectedLineId(null);
                   }}
                   onClearSelection={() => setSelectedVesselId(null)}
                 >
-                  <ControlOverlay layout={layout} marine={marine.data} portCalls={portCalls.data} />
+                  <ControlOverlay
+                    layout={layout}
+                    marine={marine.data}
+                    portCalls={portCalls.data}
+                    onSelect={replay ? undefined : openReal}
+                    pick={picking ? { candidates: candidates.map((c) => c.bollardId), selected: picked } : null}
+                  />
                 </PortScene>
                 <TwinOverlay lines={sceneLines} layout={layout} demo={demo} marine={marine.data} onSelectLine={openLine} />
                 {replayParam && (
                   <ReplayBar entries={replayLog ?? []} index={replayIdx} onIndex={setReplayIdx} onExit={exitReplay} />
+                )}
+                {realSel && !replayParam && (
+                  <RealVesselCard
+                    key={realSel.port.callSign}
+                    port={realSel.port}
+                    sample={!!portCalls.data?.sample}
+                    demo={demo}
+                    candidates={candidates}
+                    picked={picked}
+                    berthOptions={berthOptions}
+                    onTogglePick={togglePick}
+                    onStartPicking={(on) => {
+                      setPicking(on);
+                      if (on && picked.length === 0) setPicked(candidates.filter((c) => c.near).slice(0, 2).map((c) => c.bollardId));
+                    }}
+                    onClose={closeReal}
+                    onSubmit={submitReal}
+                    onDone={(vesselId) => {
+                      closeReal();
+                      setSelectedVesselId(vesselId);
+                    }}
+                  />
                 )}
               </>
             )}
@@ -309,7 +385,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
         <aside className="dash-rail" aria-label="관제 패널">
           <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
           <MarinePanel data={marine.data} error={marine.error} demo={demo} />
-          <PortCallsPanel data={portCalls.data} error={portCalls.error} demo={demo} />
+          <PortCallsPanel data={portCallsView} error={portCalls.error} demo={demo} />
           <RecentEventsPanel
             events={summary?.recentEvents ?? []}
             at={summary?.generatedAt}

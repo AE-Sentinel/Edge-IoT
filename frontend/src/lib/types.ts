@@ -93,6 +93,11 @@ export interface Vessel {
   status: VesselStatus;
   createdAt: string;
   updatedAt: string;
+  /** Port-MIS 실데이터 선박에서 등록한 경우의 원본 참조(호출부호·국적·총톤수·입항 일시). */
+  callSign?: string | null;
+  nationality?: string | null;
+  grossTonnage?: number | null;
+  portCallArrivedAt?: string | null;
 }
 
 export interface ClassProbabilities { NORMAL: number; CAUTION: number; DANGER: number; }
@@ -395,6 +400,18 @@ export interface LiveData {
   liveReadings: Record<string, LiveSensorReading>;
   /** 최근 주의·위험 경보의 AI 대응 가이드(대시보드 오른쪽 열 맨 위). */
   guidance?: GuidanceSnapshot | null;
+  /** 시연 모드의 메모리 쓰기 작업. 없으면 운영 REST API를 사용함. */
+  mooring?: MooringOps;
+}
+
+/** 실데이터 선박 접안 등록에 쓰는 쓰기 작업(운영: REST, 시연: 메모리 상태). */
+export interface MooringOps {
+  createVessel(body: {
+    name: string; siteId: string; berthId: string; status: VesselStatus; vesselType?: string; lengthOverallM?: number;
+    callSign?: string; nationality?: string; grossTonnage?: number; portCallArrivedAt?: string;
+  }): Promise<Vessel>;
+  attachLine(lineId: string, vesselId: string): Promise<unknown>;
+  createLine(body: { siteId: string; berthId: string; bollardId: string; vesselId: string }): Promise<unknown>;
 }
 
 export interface GuidanceSnapshot {

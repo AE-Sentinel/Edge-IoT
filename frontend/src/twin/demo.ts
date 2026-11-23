@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Bollard, LineStatus, LiveData, RiskLevel, Vessel } from "../lib/types";
+import type { Bollard, LineStatus, LiveData, MooringOps, RiskLevel, Vessel } from "../lib/types";
+import { MAX_LINES_PER_BOLLARD } from "../lib/realVesselMooring";
 
 /* Self-contained live simulation for the digital twin: no backend, no auth.
  * Drives the public /demo route and doubles as a presentation mode. Risk
@@ -102,7 +103,37 @@ function scriptedScore(tSec: number): number {
 
 export function useDemoLive(): LiveData {
   const [lines, setLines] = useState<LineStatus[]>(() => SEEDS.map(makeLine));
+  const [vessels, setVessels] = useState<Vessel[]>(VESSELS);
   const epoch = useRef(Date.now());
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+
+  // 실데이터 선박 접안 등록 시연: 백엔드 대신 메모리 상태를 바꾸며 운영과 같은 규칙(볼라드당 2개)을 적용
+  const mooring = useMemo<MooringOps>(() => {
+    let seq = 0;
+    return {
+      async createVessel(body) {
+        const v: Vessel = { vesselId: `V-DEMO-${Date.now().toString(36)}`, imo: null, createdAt: now(), updatedAt: now(), ...body };
+        setVessels((prev) => [...prev, v]);
+        return v;
+      },
+      async attachLine(lineId, vesselId) {
+        const l = linesRef.current.find((x) => x.lineId === lineId);
+        if (!l) throw new Error(`계류삭 ${lineId}을(를) 찾을 수 없습니다.`);
+        if (l.vesselId) throw new Error(`계류삭 ${lineId}은(는) 이미 다른 선박에 연결되어 있습니다.`);
+        setLines((prev) => prev.map((x) => (x.lineId === lineId ? { ...x, vesselId, updatedAt: now() } : x)));
+      },
+      async createLine({ siteId, berthId, bollardId, vesselId }) {
+        if (linesRef.current.filter((l) => l.bollardId === bollardId).length >= MAX_LINES_PER_BOLLARD)
+          throw new Error(`볼라드 ${bollardId}에 이미 계류삭 ${MAX_LINES_PER_BOLLARD}개가 연결되어 있습니다(부두 안전 기준).`);
+        const line: LineStatus = {
+          ...makeLine({ lineId: `L-D${++seq}`, vesselId, bollardId, score: 0 }),
+          siteId, berthId, riskLevel: "NORMAL", deviceOnline: false, sensorMode: "PENDING", sensorBoundAt: null,
+        };
+        setLines((prev) => [...prev, line]);
+      },
+    };
+  }, []);
 
   useEffect(() => {
     const tick = setInterval(() => {
@@ -135,7 +166,7 @@ export function useDemoLive(): LiveData {
   return useMemo<LiveData>(
     () => ({
       lines,
-      vessels: VESSELS,
+      vessels,
       bollards: BOLLARDS,
       summary: null,
       loaded: true,
@@ -144,7 +175,8 @@ export function useDemoLive(): LiveData {
       realtimeState: "connected",
       lastRealtimeAt: null,
       liveReadings: {},
+      mooring,
     }),
-    [lines],
+    [lines, vessels, mooring],
   );
 }

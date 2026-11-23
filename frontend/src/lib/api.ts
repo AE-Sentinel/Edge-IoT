@@ -48,6 +48,10 @@ export interface VesselInput {
   lat?: number;
   lon?: number;
   status?: VesselStatus;
+  callSign?: string;
+  nationality?: string;
+  grossTonnage?: number;
+  portCallArrivedAt?: string;
 }
 
 export interface BollardInput {
