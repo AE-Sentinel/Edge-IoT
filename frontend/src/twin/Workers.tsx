@@ -112,12 +112,15 @@ export function Workers({ layout, lines, zones }: { layout: TwinLayout; lines: L
           <ringGeometry args={[8, 8.6, 48]} />
           <meshBasicMaterial color={SCENE_RISK.NORMAL.emissive} transparent opacity={0.8} depthWrite={false} side={THREE.DoubleSide} />
         </mesh>
-        <Html position={[0, 6, 0]} center zIndexRange={[6, 0]} style={{ pointerEvents: "none" }}>
-          <div className="twin-tag">
-            <i className="twin-tag-dot twin-tag-dot--NORMAL" />
-            <b>집결지</b>
-          </div>
-        </Html>
+        {/* 이름표는 대피 중에만 표시: 평상시에는 같은 위치의 선박 태그와 겹침 */}
+        {zones.length > 0 && (
+          <Html position={[0, 6, 0]} center zIndexRange={[6, 0]} style={{ pointerEvents: "none" }}>
+            <div className="twin-tag">
+              <i className="twin-tag-dot twin-tag-dot--NORMAL" />
+              <b>집결지</b>
+            </div>
+          </Html>
+        )}
       </group>
     </group>
   );
