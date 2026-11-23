@@ -1,7 +1,14 @@
 """Generate the 3D twin ship GLBs, one per ShipKind (container, bulk, tanker, generic).
 
 Run (from frontend/):  blender -b --factory-startup --python scripts/blender/ships.py -- <out_dir> [<preview_dir>]
-build-ships.sh runs this and the meshopt compression step.
+build-ships.sh runs this, the meshopt compression step and the WebP conversion of the bake atlases.
+
+Per kind it writes <kind>.glb (two UV sets: TEXCOORD_0 = bake atlas, TEXCOORD_1 = container
+detail) and <kind>_bake.png, an atlas ShipGlb.tsx applies at runtime:
+  R = Cycles AO x grime (multiplies the material colour, so the per-ship hull tint still applies)
+  G = rust mask, B = paint-wear mask (mixed towards rust / bare steel at runtime).
+container_detail_nrm.png is the shared corrugation + door-end normal map on TEXCOORD_1.
+Radars (rotated at runtime) and navigation lights (night glow) are separate nodes.
 
 Geometry is written in three.js space (x = bow, y = up, z = across the beam; the quay
 side is -z) and rotated into Blender's Z-up frame just before export; the glTF exporter
@@ -15,6 +22,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 REF_L, REF_B, REF_D = 200.0, 32.0, 11.0  # = shipDims() at 200 m LOA (beam 0.16 L, deck 0.055 L)
@@ -105,7 +113,18 @@ MATERIALS = {
     "Container5": ("#d6d6cf", 0.2, 0.7),
     "Container6": ("#c8692b", 0.2, 0.7),
     "Container7": ("#2f7f86", 0.2, 0.7),
+    "Raft": ("#efefea", 0.0, 0.6),
 }
+# Materials only used by the separate radar / nav-light nodes (no bake UVs, never share a material
+# with the baked hull mesh so the runtime atlas patch can skip them).
+EXTRA_MATERIALS = {
+    "Radar": ("#dcdfe0", 0.1, 0.5),
+    "RadarBase": ("#3b4249", 0.3, 0.6),
+    "NavRed": ("#ff2a1f", 0.0, 0.4),
+    "NavGreen": ("#1fd65a", 0.0, 0.4),
+    "NavWhite": ("#fff4d6", 0.0, 0.4),
+}
+MATERIALS.update(EXTRA_MATERIALS)
 CONTAINER_WEIGHTS = [0.25, 0.15, 0.12, 0.12, 0.1, 0.1, 0.08, 0.08]
 DECK_COLOR = {"container": "#4b5a4f", "bulk": "#4b5a4f", "tanker": "#7a3328", "generic": "#55605a"}
 
@@ -239,36 +258,76 @@ def build_edges(b, x_from, x_to):
             b.box("Bulwark", c, (d.length + 0.05, 1.4, 0.25), rot)
 
 
+def frames(b, x_face, y, h, z_half, step, along_x=None):
+    """Window mullions: thin superstructure posts across a window band.
+    Front/aft faces: x_face is the face, posts run across z. Sides: along_x = (x0, x1) at z = +-z_half."""
+    if along_x is None:
+        n = max(2, int(2 * z_half / step))
+        for i in range(n + 1):
+            b.box("Superstructure", (x_face, y, -z_half + 2 * z_half * i / n), (0.14, h + 0.12, 0.12))
+    else:
+        x0, x1 = along_x
+        n = max(2, int((x1 - x0) / step))
+        for s in (1, -1):
+            for i in range(n + 1):
+                b.box("Superstructure", (x0 + (x1 - x0) * i / n, y, s * z_half), (0.12, h + 0.12, 0.14))
+
+
+def winch(b, x, y, z0, z1, r_drum, flange=True):
+    """Mooring winch / windlass along z: base frame, drum, flanges, warping head at the outer end."""
+    zc, span = (z0 + z1) / 2, abs(z1 - z0)
+    b.box("Machinery", (x, y - r_drum - 0.25, zc), (2.0 * r_drum + 0.6, 0.5, span + 0.8))
+    b.cyl("Machinery", (x, y, z0), (x, y, z1), r_drum, seg=14)
+    if flange:
+        for z in (z0, z1):
+            b.cyl("Steel", (x, y, z - 0.06), (x, y, z + 0.06), r_drum + 0.45, seg=16)
+    out = z1 + math.copysign(0.7, z1 - z0)
+    b.cyl("Machinery", (x, y, z1), (x, y, out), r_drum * 0.55, r_drum * 0.75, seg=12)  # warping head
+    b.box("Machinery", (x - r_drum - 0.4, y - 0.2, zc), (0.6, 1.0, 1.2))  # gearbox / motor
+
+
 def build_house(b, levels, x_front=-60.0, length=16.0):
-    """Accommodation block, bridge with wings, mast/radar, funnel, lifeboats, mooring gear."""
+    """Accommodation block with window frames, bridge with wings, mast, funnel, lifeboats,
+    life rafts, mooring gear. Returns the nodes built as separate objects (radars, nav lights)."""
     width = 0.8 * REF_B
     xc = x_front - length / 2
     y = D
     for j in range(levels):
         ln, wd = length - 0.35 * j, width - 0.5 * j
-        b.box("Superstructure", (xc + 0.175 * j, y + 1.4, 0), (ln, 2.8, wd))
-        b.box("Window", (xc + 0.175 * j, y + 1.75, 0), (ln + 0.08, 0.85, wd + 0.08))
+        x0 = xc + 0.175 * j
+        b.box("Superstructure", (x0, y + 1.4, 0), (ln, 2.8, wd))
+        b.box("Window", (x0, y + 1.75, 0), (ln + 0.08, 0.85, wd + 0.08))
+        frames(b, x0 + ln / 2 + 0.06, y + 1.75, 0.85, wd / 2, 1.8)
+        frames(b, None, y + 1.75, 0.85, wd / 2 + 0.06, 2.2, along_x=(x0 - ln / 2, x0 + ln / 2))
         y += 2.8
     bx = x_front - 5.0
-    b.box("Superstructure", (bx, y + 1.4, 0), (10.0, 2.8, width - 0.5 * levels))
-    b.box("Window", (bx + 0.1, y + 1.65, 0), (10.12, 1.25, width - 0.5 * levels + 0.12))
+    bw = width - 0.5 * levels
+    b.box("Superstructure", (bx, y + 1.4, 0), (10.0, 2.8, bw))
+    b.box("Window", (bx + 0.1, y + 1.65, 0), (10.12, 1.25, bw + 0.12))
+    frames(b, bx + 5.17, y + 1.65, 1.25, bw / 2, 1.25)
+    frames(b, None, y + 1.65, 1.25, bw / 2 + 0.07, 1.4, along_x=(bx - 4.9, bx + 5.0))
     b.box("Superstructure", (x_front - 2.0, y + 0.15, 0), (4.0, 0.3, REF_B + 0.4))  # bridge wings
     for s in (1, -1):
         b.beam("Steel", (x_front - 4, y + 1.1, s * (REF_B / 2 + 0.1)), (x_front, y + 1.1, s * (REF_B / 2 + 0.1)), 0.07)
         b.beam("Steel", (x_front, y + 0.3, s * (width / 2)), (x_front, y + 1.1, s * (width / 2)), 0.06)
+        b.box("Superstructure", (x_front - 1.0, y + 1.0, s * (REF_B / 2 - 0.75)), (1.2, 1.6, 0.3))  # side-light screen (inboard)
+    wing_y = y
     y += 2.8
-    b.box("Superstructure", (bx, y + 0.15, 0), (10.6, 0.3, width - 0.5 * levels + 0.6))  # bridge roof
+    b.box("Superstructure", (bx, y + 0.15, 0), (10.6, 0.3, bw + 0.6))  # bridge roof
     mx = bx - 1.0
     b.cyl("Steel", (mx, y, 0), (mx, y + 7.5, 0), 0.22, 0.14, seg=8)
     b.beam("Steel", (mx, y + 4.6, -3.2), (mx, y + 4.6, 3.2), 0.18)
-    b.beam("Machinery", (mx + 1.2, y + 5.6, -2.6), (mx + 1.2, y + 5.6, 2.6), 0.25, 0.12)  # radar scanner
     b.blob("Superstructure", (mx - 1.0, y + 2.0, 1.8), (0.7, 0.7, 0.7), u=10, v=6)  # satcom dome
+    b.box("Steel", (bx + 2.5, y + 0.9, 0), (1.2, 1.5, 1.2))  # S-band radar pedestal on the roof
+    for z in (-2.2, 2.2):  # whip antennas
+        b.cyl("Steel", (bx - 3.5, y + 0.3, z), (bx - 3.5, y + 4.3, z), 0.05, 0.03, seg=6)
     # funnel aft of the house
     fx, fbase, ftop = x_front - length - 5.5, top(x_front - length - 5.5), y + 2.5
     b.cyl("Funnel", (fx, fbase, 0), (fx, ftop, 0), 1.0, seg=20, scale=(4.2, 3.0))
     b.cyl("FunnelBand", (fx, ftop - 2.4, 0), (fx, ftop - 0.9, 0), 1.03, seg=20, scale=(4.2, 3.0))
     for dz in (-1.0, 1.0):
         b.cyl("Machinery", (fx - 1.2, ftop, dz), (fx - 1.2, ftop + 1.4, dz), 0.45, seg=8)
+    b.cyl("Machinery", (fx + 1.5, ftop, 0), (fx + 1.5, ftop + 0.8, 0), 0.3, seg=8)  # aux exhaust
     # free-fall lifeboat on the stern ramp, rescue boat on a davit
     lx = -HL * 0.925
     ty = top(lx)
@@ -279,18 +338,102 @@ def build_house(b, levels, x_front=-60.0, length=16.0):
     rz = width / 2 + 1.5
     b.blob("Lifeboat", (xc, D + 2 * 2.8 + 0.6, rz), (3.0, 0.9, 1.1))
     b.beam("Steel", (xc, D + 2 * 2.8 + 2.2, rz - 1.6), (xc, D + 2 * 2.8 + 2.2, rz + 0.3), 0.2)
+    # life-raft canisters in cradles beside the house, both sides
+    for s in (1, -1):
+        for i in range(3):
+            x = xc - 4.5 + 3.0 * i
+            z = s * (width / 2 + 1.4)
+            b.box("Steel", (x, D + 0.25, z), (1.5, 0.5, 0.9))
+            b.cyl("Raft", (x - 0.75, D + 0.95, z), (x + 0.75, D + 0.95, z), 0.42, seg=10)
+            b.cyl("Raft", (x - 0.8, D + 0.95, z), (x - 0.72, D + 0.95, z), 0.46, seg=10)  # end band
     # mooring gear: forecastle windlasses, aft winches, bitts at the deck edge
     for s in (1, -1):
-        b.cyl("Machinery", (HL * 0.88, top(HL * 0.88) + 0.9, s * 1.5), (HL * 0.88, top(HL * 0.88) + 0.9, s * 5.0), 0.85, seg=12)
-        b.cyl("Machinery", (-HL * 0.88, top(-HL * 0.88) + 0.8, s * 3.0), (-HL * 0.88, top(-HL * 0.88) + 0.8, s * 6.5), 0.75, seg=12)
+        winch(b, HL * 0.88, top(HL * 0.88) + 0.9, s * 1.5, s * 5.0, 0.6)
+        b.cyl("Machinery", (HL * 0.88, top(HL * 0.88) + 0.9, s * 5.0), (HL * 0.88, top(HL * 0.88) + 0.9, s * 5.4), 0.95, seg=14)  # gypsy
+        winch(b, -HL * 0.88, top(-HL * 0.88) + 0.8, s * 3.0, s * 6.5, 0.55)
+        winch(b, -HL * 0.76, top(-HL * 0.76) + 0.8, s * 3.0, s * 6.0, 0.5)
         for x in (HL * 0.8, HL * 0.9, -HL * 0.86, -HL * 0.94, -HL * 0.3, HL * 0.2):
             z = s * (half_beam(x) - 1.3)
             for dx in (-0.5, 0.5):
                 b.cyl("Machinery", (x + dx, top(x), z), (x + dx, top(x) + 0.9, z), 0.32, seg=8)
+                b.cyl("Machinery", (x + dx, top(x) + 0.9, z), (x + dx, top(x) + 1.0, z), 0.42, seg=8)  # bitt cap
+        for x in (HL * 0.84, -HL * 0.9):  # fairlead roller frames at the deck edge
+            z = s * (half_beam(x) - 0.4)
+            b.box("Machinery", (x, top(x) + 0.5, z), (1.6, 1.0, 0.5))
     # foremast + crossarm (the scene adds the steaming light glow at its top)
     fmx = HL * 0.86
     b.cyl("Steel", (fmx, top(fmx), 0), (fmx, 20.0, 0), 0.4, 0.22, seg=8)
     b.beam("Steel", (fmx, 17.2, -2.6), (fmx, 17.2, 2.6), 0.18)
+
+    def radar(name, length, pivot):
+        r = Builder()
+        r.box("RadarBase", (0, -0.25, 0), (0.8, 0.5, 0.8))
+        r.box("Radar", (0, 0.2, 0), (0.5, 0.4, length))
+        r.box("RadarBase", (0, 0.0, 0), (0.4, 0.2, 0.4))
+        return (name, r, pivot)
+
+    def light(name, mat, pos):
+        r = Builder()
+        r.box(mat, (0, 0, 0), (0.45, 0.55, 0.45))
+        return (name, r, pos)
+
+    return [
+        radar("Radar_S", 5.4, (bx + 2.5, y + 1.95, 0)),
+        radar("Radar_X", 3.6, (mx, y + 7.75, 0)),
+        light("NavLight_port", "NavRed", (x_front - 1.0, wing_y + 1.3, -(REF_B / 2 - 0.25))),
+        light("NavLight_stbd", "NavGreen", (x_front - 1.0, wing_y + 1.3, REF_B / 2 - 0.25)),
+        light("NavLight_mast", "NavWhite", (mx, y + 8.4, 0)),
+        light("NavLight_stern", "NavWhite", (X_TRANSOM + 0.4, top(X_TRANSOM) + 1.6, 0)),
+    ]
+
+
+def anchors(b):
+    """Stockless anchors housed in hawse pockets on both bows, hawse pipes to the windlass gypsies."""
+    x = 0.905 * HL
+    slope = (half_beam(x + 0.5) - half_beam(x - 0.5))  # dz/dx of the hull plan
+    yaw = math.atan(slope)
+    for s in (1, -1):
+        z = s * half_beam(x)
+        rot = Matrix.Rotation(-s * yaw, 4, "Y")
+        out = lambda d: s * (half_beam(x) + d)  # noqa: E731
+        b.box("Bulwark", (x, D - 0.3, out(0.05)), (3.0, 3.4, 0.1), rot)  # pocket rim
+        b.box("Window", (x, D + 0.6, out(0.11)), (1.0, 0.9, 0.04), rot)  # hawse opening (dark)
+        b.beam("Machinery", (x, D + 0.9, out(0.22)), (x, D - 1.6, out(0.32)), 0.32, 0.26)  # shank
+        b.box("Machinery", (x, D - 1.75, out(0.36)), (1.3, 0.45, 0.5), rot)  # crown
+        for dx in (-0.55, 0.55):
+            b.beam("Machinery", (x + dx * 0.4, D - 1.75, out(0.38)), (x + dx * 1.3, D - 0.75, out(0.42)), 0.42, 0.18)  # flukes
+        b.cyl("Machinery", (x, top(x), z - s * 0.8), (HL * 0.88, top(HL * 0.88) + 0.9, s * 5.2), 0.35, seg=8)  # hawse pipe
+
+
+def gangway(b):
+    """Accommodation ladder stowed along the quay side (-z) under the deck edge, with brackets."""
+    z = -(HB + 0.35)
+    x0, x1 = -46.0, -28.0
+    for y in (D - 0.55, D - 1.45):
+        b.beam("Steel", (x0, y, z), (x1, y, z), 0.12, 0.45)
+    n = int((x1 - x0) / 0.6)
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n
+        b.box("Steel", (x, D - 1.0, z), (0.08, 0.9, 0.4))
+    b.box("Steel", (x1 + 1.0, D - 0.9, z), (2.0, 0.15, 1.2))  # upper platform
+    for x in (x0 + 2.0, (x0 + x1) / 2, x1 - 2.0):
+        b.box("Steel", (x, D - 0.25, -(HB + 0.2)), (0.25, 0.5, 0.5))  # hanging brackets
+    b.cyl("Steel", (x1 + 2.0, D, -(HB - 0.6)), (x1 + 2.0, D + 4.0, -(HB - 0.6)), 0.18, seg=8)  # davit post
+    b.beam("Steel", (x1 + 2.0, D + 4.0, -(HB - 0.6)), (x1 - 2.0, D + 3.0, -(HB + 0.3)), 0.14)
+
+
+def vents(b, kind):
+    """Gooseneck air pipes along the deck edges and mushroom vents on the forecastle."""
+    for x in range(-56, 72, 16):
+        for s in (1, -1):
+            z = s * (half_beam(x) - 0.9)
+            y0 = top(x)
+            b.cyl("Pipe", (x, y0, z), (x, y0 + 0.9, z), 0.16, seg=8)
+            b.cyl("Pipe", (x, y0 + 0.9, z), (x + 0.45, y0 + 0.75, z), 0.15, seg=8)
+    for x, z in ((HL * 0.8, 3.0), (HL * 0.8, -3.0), (HL * 0.83, 0.0), (-HL * 0.8, 4.0), (-HL * 0.8, -4.0)):
+        y0 = top(x)
+        b.cyl("Pipe", (x, y0, z), (x, y0 + 1.1, z), 0.3, seg=10)
+        b.cyl("Pipe", (x, y0 + 1.1, z), (x, y0 + 1.35, z), 0.55, 0.3, seg=10)
 
 
 def hatch(b, xc, length, wd, coaming=1.6):
@@ -298,6 +441,18 @@ def hatch(b, xc, length, wd, coaming=1.6):
     b.box("HatchCover", (xc, D + coaming + 0.25, 0), (length + 0.3, 0.5, wd + 0.3))
     for k in (-0.33, 0.0, 0.33):
         b.box("Steel", (xc + k * length, D + coaming + 0.6, 0), (0.35, 0.25, wd + 0.3))
+    # cover cleats every ~2.2 m round the coaming top, and coaming stays down to the deck
+    y = D + coaming + 0.05
+    nx, nz = int(length / 2.2), int(wd / 2.2)
+    for i in range(nx + 1):
+        x = xc - length / 2 + length * i / nx
+        for s in (1, -1):
+            b.box("Steel", (x, y, s * (wd / 2 + 0.18)), (0.25, 0.4, 0.22))
+            b.box("HatchCover", (x, D + coaming / 2, s * (wd / 2 + 0.35)), (0.18, coaming, 0.7))
+    for i in range(nz + 1):
+        z = -wd / 2 + wd * i / nz
+        for s in (1, -1):
+            b.box("Steel", (xc + s * (length / 2 + 0.18), y, z), (0.22, 0.4, 0.25))
 
 
 def container_cargo(b, rng):
@@ -368,8 +523,15 @@ def tanker_cargo(b):
     for x in (-3.0, -1.0, 1.0, 3.0):
         b.cyl("Pipe", (x, D + 1.5, -13.5), (x, D + 1.5, 13.5), 0.38, seg=10)
         for s in (1, -1):
-            b.cyl("Machinery", (x, D + 1.5, s * 13.6), (x, D + 1.5, s * 14.0), 0.6, seg=10)
-            b.cyl("Machinery", (x, D + 1.9, s * 9.0), (x, D + 2.6, s * 9.0), 0.3, seg=8)
+            b.cyl("Machinery", (x, D + 1.5, s * 13.6), (x, D + 1.5, s * 14.0), 0.6, seg=10)  # blank flange
+            b.cyl("Pipe", (x, D + 1.5, s * 12.6), (x, D + 1.5, s * 13.6), 0.3, 0.38, seg=10)  # reducer
+            for zv in (9.0, 11.6):  # gate valves: body, bonnet, stem, handwheel
+                b.box("Machinery", (x, D + 1.5, s * zv), (0.95, 0.95, 0.7))
+                b.cyl("Machinery", (x, D + 1.95, s * zv), (x, D + 2.5, s * zv), 0.22, seg=8)
+                b.cyl("Steel", (x, D + 2.5, s * zv), (x, D + 2.9, s * zv), 0.05, seg=6)
+                b.cyl("Crane", (x, D + 2.9, s * zv), (x, D + 2.97, s * zv), 0.45, seg=14)
+            for zf in (8.2, 10.3, 12.4):  # pipe flanges
+                b.cyl("Pipe", (x, D + 1.5, s * zf), (x, D + 1.5, s * (zf + 0.12)), 0.5, seg=10)
     b.box("Steel", (0, D + 0.6, 0), (9.0, 0.15, 28.0))
     b.cyl("Crane", (6.0, D, 9.0), (6.0, D + 4.0, 9.0), 0.8, seg=12)
     b.beam("Crane", (6.0, D + 4.0, 9.0), (-2.0, D + 7.0, 11.0), 0.45)
@@ -389,47 +551,392 @@ def generic_cargo(b):
         b.beam("Crane", (x, D + 12.5, -3.4), (x, D + 12.5, 3.4), 0.35)
 
 
+DETAIL_TILE = 12.19  # TEXCOORD_1 u = 1 spans a 40 ft side (44 corrugations in the normal map)
+BAKE = 1024  # atlas size; ~4-5 texels per metre of surface at the 200 m reference size
+RUST, WEAR = (0.33, 0.14, 0.05), (0.36, 0.35, 0.33)  # preview only; ShipGlb.tsx uses the same values
+
+
+def container_detail_uvs(b):
+    """TEXCOORD_1 for container faces: corrugation band v in [0.02, 0.48], door band v in [0.52, 0.98].
+    Stays inside [0, 1] so mesh quantization never needs a texture transform."""
+    bm = b.bm
+    bm.normal_update()
+    det = bm.loops.layers.uv["detail"]
+    cont = {b.idx[f"Container{i}"] for i in range(8)}
+    for f in bm.faces:
+        if f.material_index not in cont:
+            continue
+        n = f.normal
+        cs = [lp.vert.co for lp in f.loops]
+        x0, y0, z0 = (min(c[i] for c in cs) for i in range(3))
+        x1, y1, z1 = (max(c[i] for c in cs) for i in range(3))
+        for lp in f.loops:
+            c = lp.vert.co
+            hy = (c.y - y0) / max(y1 - y0, 1e-6)
+            if abs(n.z) > 0.9:  # long side
+                uv = ((c.x - x0) / DETAIL_TILE, 0.02 + 0.46 * hy)
+            elif n.x < -0.9:  # aft end: doors
+                uv = ((c.z - z0) / max(z1 - z0, 1e-6), 0.52 + 0.46 * hy)
+            elif n.x > 0.9:  # front end wall
+                uv = ((c.z - z0) / DETAIL_TILE, 0.02 + 0.46 * hy)
+            else:  # roof / floor: ribs across the width
+                uv = ((c.x - x0) / DETAIL_TILE, 0.02 + 0.46 * (c.z - z0) / max(z1 - z0, 1e-6))
+            lp[det].uv = uv
+
+
+def to_object(name, b, location=None):
+    # three.js (x, y, z) -> Blender (x, -z, y); the exporter's +Y-up conversion undoes it
+    bmesh.ops.rotate(b.bm, verts=b.bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, "X"))
+    me = bpy.data.meshes.new(name)
+    b.bm.to_mesh(me)
+    b.bm.free()
+    for n in b.names:
+        me.materials.append(material(n))
+    me.set_sharp_from_angle(angle=math.radians(35))
+    obj = bpy.data.objects.new(name, me)
+    if location:
+        x, y, z = location
+        obj.location = (x, -z, y)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
 def build_ship(kind):
     rng = random.Random(f"ae-sentinel-{kind}")
     b = Builder()
     build_hull(b)
     build_edges(b, -0.96 * HL, 0.8 * HL)
-    build_house(b, levels=6 if kind == "container" else 4)
+    extras = build_house(b, levels=6 if kind == "container" else 4)
+    anchors(b)
+    gangway(b)
+    vents(b, kind)
     {"container": lambda: container_cargo(b, rng), "bulk": lambda: bulk_cargo(b),
      "tanker": lambda: tanker_cargo(b), "generic": lambda: generic_cargo(b)}[kind]()
-    # three.js (x, y, z) -> Blender (x, -z, y); the exporter's +Y-up conversion undoes it
-    bmesh.ops.rotate(b.bm, verts=b.bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, "X"))
-    me = bpy.data.meshes.new(f"{kind}_ship")
-    b.bm.to_mesh(me)
-    b.bm.free()
-    for name in b.names:
-        me.materials.append(material(name))
-    me.set_sharp_from_angle(angle=math.radians(35))
-    obj = bpy.data.objects.new(f"ship_{kind}", me)
-    bpy.context.scene.collection.objects.link(obj)
-    return obj
+    b.bm.loops.layers.uv.new("bake")  # TEXCOORD_0, filled by smart_project
+    b.bm.loops.layers.uv.new("detail")  # TEXCOORD_1
+    container_detail_uvs(b)
+    ship = to_object(f"ship_{kind}", b)
+    return ship, [to_object(name, eb, pos) for name, eb, pos in extras]
 
 
-def render_previews(obj, kind, out_dir):
+def select_only(*objs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+
+
+def unwrap(obj):
+    select_only(obj)
+    obj.data.uv_layers.active_index = 0
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004, area_weight=0.0,
+                             correct_aspect=True, scale_to_bounds=False)
+    # The hull is what the camera sees most: give it ~3x the texel density, the (normal-mapped)
+    # containers less, then repack. Islands never mix these groups (split by angle / separate boxes).
+    bm = bmesh.from_edit_mesh(obj.data)
+    uvl = bm.loops.layers.uv["bake"]
+    names = [m.name for m in obj.data.materials]
+    for f in bm.faces:
+        n = names[f.material_index]
+        k = 3.0 if n in ("Hull", "Bulwark", "BootTop") else 0.45 if n.startswith("Container") else 1.0
+        if k != 1.0:
+            for lp in f.loops:
+                lp[uvl].uv *= k
+    bmesh.update_edit_mesh(obj.data)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, margin=0.003)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def cycles_setup():
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_WORKBENCH"
-    scene.display.shading.light = "STUDIO"
-    scene.display.shading.color_type = "MATERIAL"
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "METAL"
+        prefs.get_devices()
+        if any(d.type == "METAL" for d in prefs.devices):
+            for d in prefs.devices:
+                d.use = d.type == "METAL"
+            scene.cycles.device = "GPU"
+    except Exception as exc:  # noqa: BLE001 - any failure just means CPU baking
+        print("[ships] Metal unavailable, baking on CPU:", exc)
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("World")
+    scene.world.light_settings.distance = 6.0  # AO ray length (m)
+
+
+def bake(obj, bake_type, samples, emit=None):
+    """Bake one pass of `obj` into a float BAKE x BAKE image; returns (BAKE, BAKE, 4) pixels, row 0 = v 0."""
+    img = bpy.data.images.new(f"bake_{bake_type}", BAKE, BAKE, float_buffer=True, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    originals = list(obj.data.materials)
+    temps = []
+    for i, m in enumerate(originals):
+        t = m.copy()
+        nt = t.node_tree
+        if emit:
+            nt.nodes.clear()
+            out = nt.nodes.new("ShaderNodeOutputMaterial")
+            em = nt.nodes.new("ShaderNodeEmission")
+            nt.links.new(em.outputs[0], out.inputs[0])
+            emit(nt, em, i)
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = img
+        nt.nodes.active = tex
+        obj.data.materials[i] = t
+        temps.append(t)
+    bpy.context.scene.cycles.samples = samples
+    select_only(obj)
+    bpy.ops.object.bake(type=bake_type, margin=6, margin_type="EXTEND", use_clear=True, target="IMAGE_TEXTURES")
+    for i, m in enumerate(originals):
+        obj.data.materials[i] = m
+    for t in temps:
+        bpy.data.materials.remove(t)
+    px = np.empty(BAKE * BAKE * 4, np.float32)
+    img.pixels.foreach_get(px)
+    bpy.data.images.remove(img)
+    return px.reshape(BAKE, BAKE, 4)
+
+
+def emit_position(nt, em, i):
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    vm = nt.nodes.new("ShaderNodeVectorMath")
+    vm.operation = "MULTIPLY_ADD"
+    vm.inputs[1].default_value = (1 / 256, 1 / 256, 1 / 256)
+    vm.inputs[2].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(tc.outputs["Object"], vm.inputs[0])
+    nt.links.new(vm.outputs[0], em.inputs["Color"])
+
+
+def emit_material_id(nt, em, i):
+    em.inputs["Color"].default_value = ((i + 0.5) / 64, 0, 0, 1)
+
+
+def hash2(ix, iy, seed):
+    h = (np.asarray(ix).astype(np.int64) * 374761393 + np.asarray(iy).astype(np.int64) * 668265263 + seed * 2654435761) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
+
+
+def vnoise(x, y, seed):
+    ix, iy = np.floor(x), np.floor(y)
+    fx, fy = x - ix, y - iy
+    u, v = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    ix, iy = ix.astype(np.int64), iy.astype(np.int64)
+    a, b_, c, d = hash2(ix, iy, seed), hash2(ix + 1, iy, seed), hash2(ix, iy + 1, seed), hash2(ix + 1, iy + 1, seed)
+    return a + (b_ - a) * u + (c - a) * v + (a - b_ - c + d) * u * v
+
+
+def fbm(x, y, seed, octaves=3):
+    total, amp, norm = 0.0, 0.5, 0.0
+    for o in range(octaves):
+        total = total + amp * vnoise(x * 2 ** o, y * 2 ** o, seed + o)
+        norm += amp
+        amp *= 0.5
+    return total / norm
+
+
+def sstep(a, b_, x):
+    t = np.clip((x - a) / (b_ - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def top_np(x):
+    return D + 2.6 * sstep(0.74 * HL, 0.79 * HL, x) + 0.9 * sstep(-0.82 * HL, -0.86 * HL, x)
+
+
+def weathering(names, pos, mid, ao):
+    """Per-texel atlas from the baked position / material-id / AO passes (three.js coordinates)."""
+    x, zt, y = pos[..., 0], -pos[..., 1], pos[..., 2]
+    idx = {n: i for i, n in enumerate(names)}
+
+    def m(*ns):
+        return np.isin(mid, [idx[n] for n in ns])
+
+    g = np.ones_like(x)
+    rust = np.zeros_like(x)
+    wear = np.zeros_like(x)
+    hull, side = m("Hull", "Bulwark", "BootTop"), m("Hull", "Bulwark")
+    # plate panels (~12 m x 2.4 m): tone variation and faint seams
+    row = np.floor(y / 2.4)
+    fx = x / 12.0 + 0.5 * (row % 2)
+    tone = 0.95 + 0.1 * hash2(np.floor(fx), row.astype(np.int64), 7)
+    seam = np.minimum(np.abs(y / 2.4 - np.round(y / 2.4)) * 2.4, np.abs(fx - np.round(fx)) * 12.0) < 0.08
+    g = np.where(hull, g * tone * np.where(seam, 0.9, 1.0), g)
+    # waterline grime
+    wl = (1 - sstep(0.6, 3.2, y)) * (0.6 + 0.4 * fbm(x * 0.15, y * 0.8, 3))
+    g = np.where(hull, g * (1 - 0.24 * wl), g)
+    # rust streaks below the deck-edge scuppers (every 9 m) and the hawse pipes
+    t_edge = top_np(x)
+    k = np.round(x / 9.0)
+    depth = np.clip(t_edge - y, 0, None)
+    streak = np.exp(-((np.abs(x - 9.0 * k) / (0.12 + 0.03 * depth)) ** 2)) * np.exp(-depth / 4.0)
+    streak *= (0.5 + 0.5 * fbm(x * 4, y * 0.15, 5)) * (hash2(k, 0, 11) > 0.55) * (0.45 + 0.4 * hash2(k, 1, 12))
+    dh = np.abs(x - 0.905 * HL)
+    depth_h = np.clip(D - 1.4 - y, 0, None)
+    hawse = np.exp(-((dh / (0.3 + 0.06 * depth_h)) ** 2)) * np.exp(-depth_h / 7.0) * (y < D + 0.5)
+    hawse *= 0.6 + 0.4 * fbm(x * 3, y * 0.2, 9)
+    rust = np.where(side & (y > BOOT_TOP), np.clip(np.maximum(0.7 * streak, 0.65 * hawse), 0, 1), rust)
+    wear = np.where(side & (y > t_edge - 0.25), 0.25 * sstep(0.6, 0.85, fbm(x * 0.8, y * 3, 13)), wear)
+    deck = m("Deck")
+    g = np.where(deck, g * (0.84 + 0.16 * fbm(x * 0.08, zt * 0.08, 17)), g)
+    rust = np.where(deck, 0.4 * sstep(0.68, 0.85, fbm(x * 0.5, zt * 0.5, 19)), rust)
+    lut_x = np.linspace(-HL, HL, 2001)
+    edge = np.abs(zt) > np.interp(x, lut_x, [half_beam(v) for v in lut_x]) - 0.9
+    wear = np.where(deck & edge, 0.5 * sstep(0.5, 0.8, fbm(x * 1.2, zt * 1.2, 23)), wear)
+    sup = m("Superstructure")
+    g = np.where(sup, g * (1 - 0.1 * sstep(0.45, 0.9, fbm((x + zt) * 1.5, y * 0.12, 29))), g)
+    fun = m("Funnel", "FunnelBand")
+    if fun.any():
+        ftop = y[fun].max()
+        g = np.where(fun, g * (1 - 0.55 * sstep(ftop - 4, ftop, y)), g)
+    metal = m("Steel", "Machinery", "Crane", "HatchCover", "Pipe")
+    g = np.where(metal, g * (0.88 + 0.12 * fbm((x + zt) * 0.4, y * 0.4, 31)), g)
+    rust = np.where(metal, 0.35 * sstep(0.66, 0.86, fbm(x * 0.9 + zt * 0.7, y * 0.9, 37)), rust)
+    cont = m(*[f"Container{i}" for i in range(8)])
+    g = np.where(cont, g * (0.86 + 0.14 * fbm(x * 0.35 + zt * 0.2, y * 0.5, 41)), g)
+    rust = np.where(cont, 0.2 * sstep(0.72, 0.9, fbm(x * 0.8 + zt * 0.5, y * 0.8, 43)), rust)
+    occl = 1 - 0.85 * (1 - np.clip(ao, 0, 1))
+    return np.stack([np.clip(occl * g, 0, 1), np.clip(rust, 0, 1), np.clip(wear, 0, 1)], -1)
+
+
+def save_png(rgb, path):
+    h, w = rgb.shape[:2]
+    img = bpy.data.images.new("save_png", w, h, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    rgba = np.concatenate([rgb, np.ones((h, w, 1))], -1).astype(np.float32)
+    img.pixels.foreach_set(rgba.ravel())
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def detail_normal_map(path):
+    """Shared container normal map (1024 x 256): corrugated walls (v < 0.5), door end (v >= 0.5)."""
+    w, h = 1024, 256
+    u, v = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    wall = v < 0.5
+    vb = np.where(wall, v / 0.5, (v - 0.5) / 0.5)
+    rail = (vb < 0.06) | (vb > 0.94)
+    corr = np.clip(1.8 * np.sin(2 * np.pi * u * 44), -1, 1) * 0.5 + 0.5  # 44 ribs per 40 ft side
+    door = np.clip(1.6 * np.sin(2 * np.pi * u * 10), -1, 1) * 0.25 + 0.5
+    for bu in (0.14, 0.36, 0.64, 0.86):  # locking bars
+        door = np.maximum(door, 1.3 * np.clip(1 - np.abs(u - bu) / 0.008, 0, 1))
+    door = np.where(np.abs(u - 0.5) < 0.004, 0.0, door)  # gap between the leaves
+    height = np.where(rail, 0.85, np.where(wall, corr, door))
+    gy, gx = np.gradient(height)
+    n = np.stack([-2.5 * gx, -2.5 * gy, np.ones_like(height)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    save_png(n * 0.5 + 0.5, path)
+
+
+def bake_atlas(ship, kind, out_dir):
+    water = bpy.data.objects.new("water", bpy.data.meshes.new("water"))
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=400)
+    bm.to_mesh(water.data)
+    bm.free()
+    bpy.context.scene.collection.objects.link(water)  # occludes the hull at the waterline
+    ao = bake(ship, "AO", 96)[..., 0]
+    pos = (bake(ship, "EMIT", 1, emit_position)[..., :3] - 0.5) * 256
+    mid = np.round(bake(ship, "EMIT", 1, emit_material_id)[..., 0] * 64 - 0.5).astype(np.int64)
+    bpy.data.objects.remove(water, do_unlink=True)
+    names = [m.name for m in ship.data.materials]
+    save_png(weathering(names, pos, mid, ao), f"{out_dir}/{kind}_bake.png")
+
+
+def preview_materials(ship, kind, out_dir):
+    """Show the atlas the way ShipGlb.tsx combines it (EEVEE previews only; runs after export)."""
+    bake_img = bpy.data.images.load(f"{out_dir}/{kind}_bake.png")
+    bake_img.colorspace_settings.name = "Non-Color"
+    det_img = bpy.data.images.load(f"{out_dir}/container_detail_nrm.png")
+    det_img.colorspace_settings.name = "Non-Color"
+    for mat in ship.data.materials:
+        nt = mat.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        base = tuple(bsdf.inputs["Base Color"].default_value)
+        uv = nt.nodes.new("ShaderNodeUVMap")
+        uv.uv_map = "bake"
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = bake_img
+        nt.links.new(uv.outputs[0], tex.inputs[0])
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(tex.outputs["Color"], sep.inputs[0])
+        col = nt.nodes.new("ShaderNodeRGB")
+        col.outputs[0].default_value = base
+
+        def mix(blend, fac, a, b_):
+            n = nt.nodes.new("ShaderNodeMix")
+            n.data_type, n.blend_type = "RGBA", blend
+            if isinstance(fac, float):
+                n.inputs[0].default_value = fac
+            else:
+                nt.links.new(fac, n.inputs[0])
+            for k, src in ((6, a), (7, b_)):
+                if isinstance(src, tuple):
+                    n.inputs[k].default_value = (*src, 1) if len(src) == 3 else src
+                else:
+                    nt.links.new(src, n.inputs[k])
+            return n.outputs[2]
+
+        grey = nt.nodes.new("ShaderNodeCombineColor")
+        for k in range(3):
+            nt.links.new(sep.outputs[0], grey.inputs[k])
+        c = mix("MULTIPLY", 1.0, col.outputs[0], grey.outputs[0])
+        c = mix("MIX", sep.outputs[1], c, mix("MULTIPLY", 1.0, RUST, grey.outputs[0]))
+        c = mix("MIX", sep.outputs[2], c, mix("MULTIPLY", 1.0, WEAR, grey.outputs[0]))
+        nt.links.new(c, bsdf.inputs["Base Color"])
+        if mat.name.startswith("Container"):
+            uv1 = nt.nodes.new("ShaderNodeUVMap")
+            uv1.uv_map = "detail"
+            dt = nt.nodes.new("ShaderNodeTexImage")
+            dt.image = det_img
+            nt.links.new(uv1.outputs[0], dt.inputs[0])
+            nm = nt.nodes.new("ShaderNodeNormalMap")
+            nm.uv_map = "detail"
+            nt.links.new(dt.outputs["Color"], nm.inputs["Color"])
+            nt.links.new(nm.outputs[0], bsdf.inputs["Normal"])
+
+
+def render_previews(objs, kind, out_dir):
+    scene = bpy.context.scene
+    for eng in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
+        try:
+            scene.render.engine = eng
+            break
+        except TypeError:
+            continue
+    scene.view_settings.view_transform = "Standard"
     scene.render.resolution_x, scene.render.resolution_y = 1280, 560
+    scene.world.use_nodes = True
+    bg = scene.world.node_tree.nodes["Background"]
+    bg.inputs[0].default_value = (0.55, 0.65, 0.8, 1)
+    bg.inputs[1].default_value = 0.9
+    sun = bpy.data.objects.get("sun") or bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    if sun.name not in scene.collection.objects:
+        scene.collection.objects.link(sun)
+    sun.data.energy = 3.5
+    sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(140))
     target = bpy.data.objects.get("target") or bpy.data.objects.new("target", None)
     if target.name not in scene.collection.objects:
         scene.collection.objects.link(target)
-    target.location = (0, 0, 9)
     cam = bpy.data.objects.get("cam")
     if cam is None:
         cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
         scene.collection.objects.link(cam)
         cam.constraints.new("TRACK_TO").target = target
-    cam.data.lens = 50
     scene.camera = cam
-    # Blender coords: quay side (three -z) is +y
-    for tag, loc in (("quay", (-150, 230, 62)), ("bow", (175, -150, 38))):
+    # Blender coords: quay side (three -z) is +y. Wide shots plus one close-up of the bow.
+    for tag, loc, aim, lens in (("quay", (-150, 230, 62), (0, 0, 9), 50), ("bow", (175, -150, 38), (0, 0, 9), 50),
+                                ("bow-close", (128, 42, 16), (86, 12, 8), 50)):
+        target.location = aim
         cam.location = loc
+        cam.data.lens = lens
         scene.render.filepath = f"{out_dir}/ship-{kind}-{tag}.png"
         bpy.ops.render.render(write_still=True)
 
@@ -438,24 +945,32 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     out_dir = argv[0]
     preview_dir = argv[1] if len(argv) > 1 else None
+    kinds = argv[2].split(",") if len(argv) > 2 else ["container", "bulk", "tanker", "generic"]
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o, do_unlink=True)
-    for kind in ("container", "bulk", "tanker", "generic"):
+    cycles_setup()
+    detail_normal_map(f"{out_dir}/container_detail_nrm.png")
+    for kind in kinds:
+        for mat in list(bpy.data.materials):  # previews rewire node trees; start each kind clean
+            bpy.data.materials.remove(mat)
         MATERIALS["Deck"] = (DECK_COLOR[kind], 0.1, 0.85)
-        obj = build_ship(kind)
-        tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+        ship, extras = build_ship(kind)
+        tris = sum(len(p.vertices) - 2 for o in (ship, *extras) for p in o.data.polygons)
         print(f"[ships] {kind}: {tris} triangles")
-        bpy.ops.object.select_all(action="DESELECT")
-        obj.select_set(True)
-        bpy.context.view_layer.objects.active = obj
+        unwrap(ship)
+        bpy.context.scene.render.engine = "CYCLES"
+        bake_atlas(ship, kind, out_dir)
+        select_only(ship, *extras)
         bpy.ops.export_scene.gltf(
             filepath=f"{out_dir}/{kind}.glb", export_format="GLB", use_selection=True,
             export_apply=True, export_yup=True, export_cameras=False, export_lights=False,
-            export_texcoords=False, export_extras=False,
+            export_texcoords=True, export_extras=False,
         )
         if preview_dir:
-            render_previews(obj, kind, preview_dir)
-        bpy.data.objects.remove(obj, do_unlink=True)
+            preview_materials(ship, kind, out_dir)
+            render_previews([ship, *extras], kind, preview_dir)
+        for o in (ship, *extras):
+            bpy.data.objects.remove(o, do_unlink=True)
 
 
 main()
