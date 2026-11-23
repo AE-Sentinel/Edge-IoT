@@ -39,6 +39,7 @@ import {
   type TwinLayout,
 } from "./layout";
 import { Workers } from "./Workers";
+import { SceneFx } from "./SceneFx";
 import { QuayFixtures } from "./models/QuayFixtures";
 import { QuaySurface } from "./models/QuaySurface";
 import { CRANE_LIGHTS, StsCrane } from "./models/StsCrane";
@@ -1093,6 +1094,7 @@ export function PortScene({
   return (
     <Canvas
       dpr={[1, 1.75]}
+      shadows="soft"
       gl={{ antialias: true, powerPreference: "high-performance" }}
       camera={{ position: [-290, 170, 390], fov: 46, near: 1, far: 6500 }}
       onCreated={({ gl }) => {
@@ -1106,7 +1108,7 @@ export function PortScene({
 
       <ambientLight intensity={env.ambient} />
       <hemisphereLight color={env.hemiSky} groundColor={env.hemiGround} intensity={env.hemi} />
-      <directionalLight position={env.sunPos} intensity={env.sun} color={env.sunColor} />
+      <SceneFx env={env} />
 
       <SkyDome />
       {/* CC0 HDRI image-based lighting for PBR reflections; scaled down at night */}
