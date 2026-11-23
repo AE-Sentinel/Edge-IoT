@@ -53,6 +53,25 @@
 |---|
 | ![트윈 위험](wireframes/screens/04-twin-danger.png) |
 
+### 안벽 작업자 배회·위험 반경 대피
+
+안벽에는 작업자 60명이 실제 크기(키 약 1.62m)의 클레이 인형으로 표시됩니다. 인형 모양과 걷기 동작은 `_maestro` 재실자 인형과 같습니다. 기본 카메라 거리에서는 몇 픽셀로 보이므로, 볼라드나 선박을 선택해 확대하면 식별할 수 있습니다.
+
+| 항목 | 규칙 |
+|---|---|
+| 배회 범위 | 안벽 끝에서 육지 쪽 z -1.5 ~ -48m 띠, 각자 배정된 볼라드 x ± 35m |
+| 배정 볼라드 | 계류삭이 연결된 볼라드 중 무작위 1개, 연결된 볼라드가 없으면 전체 볼라드 |
+| 회피 대상 | 볼라드(반경 1.2m), 크레인 다리(반경 2.8m), 활성 위험 반경 |
+| 보행 | 속도 0.68~1.18m/s, 한 번에 2~25m 이동 후 2.5~9.5초 정지 |
+| 대피 기준 | 위험(DANGER) 계류삭이 연결된 볼라드의 스냅백 반경, 주의 단계는 대피 안 함 |
+| 대피 반경 | `snapbackRadius()` 값(`radiusMeters`, 기본 30m, 10~80m 범위)으로 화면 링과 같은 값 |
+| 대피 동작 | 반경 안 인원만 3.5m/s로 집결지까지 직선 이동, 반경 밖 인원은 반경을 지나는 경로 재계획 |
+| 집결지 | 안벽 중앙 x, z -46m 1곳(크레인 뒷다리와 첫 야적 열 사이), 녹색 링과 "집결지" 태그로 표시 |
+| 집결지가 반경 안일 때 | 해당 반경 중심에서 집결지 방향으로 반경 + 5m 지점 사용 |
+| 경보 해제 후 | 모든 위험 반경이 사라지면 집결지 인원이 배정 볼라드 근처로 복귀 |
+
+대피 경로는 집결지까지의 직선입니다. 반경 반대편에 있던 인원은 볼라드 근처를 지나며, 반경을 벗어나는 데 최대 2r/3.5초가 걸립니다(r 28m 기준 16초). 시뮬레이션 코드는 `twin/people.ts`, 표시 코드는 `twin/Workers.tsx`입니다.
+
 ### 상세 슬라이드오버 (3D 트윈에서 클릭)
 
 | 계류삭 상세 (LineDetail) | 선박 상세 (VesselDetail) |
@@ -89,7 +108,8 @@ src/
   features/       # Dashboard, TwinDemo, VesselsManage, EventsHistory,
                   #   LineDetail, EventDetail, RopeScene
   twin/           # 디지털 트윈: PortScene(3D), Hud, DigitalTwin, layout,
-                  #   palette, daylight, demo, port 윈도 피처
+                  #   palette, daylight, demo, port 윈도 피처,
+                  #   people(작업자 시뮬레이션), Workers
   lib/            # api, types, config, amplify, useWebSocket, acoustic
 public/  wireframes/(screens 캡처)  tests/
 ```
@@ -98,6 +118,8 @@ public/  wireframes/(screens 캡처)  tests/
 
 - **`twin/PortScene.tsx`** — R3F 3D 씬: 안벽·볼라드·선박·계류삭·크레인·컨테이너
   야드·부산항대교, 낮/밤 셰이더, 위험반경·비콘, 클릭 상호작용(선박/볼라드/계류삭).
+- **`twin/people.ts`** — 안벽 작업자 배회·위험 반경 대피 시뮬레이션(three/react 의존 없음).
+- **`twin/Workers.tsx`** — 작업자 클레이 인형 InstancedMesh 표시와 집결지 마커.
 - **`twin/DigitalTwin.tsx`** — 씬 + HUD 조합, 선택/포커스 카메라(선박 선택 시 안벽
   쪽에서 계류삭을 정면으로 보는 시점), 상세 슬라이드오버 오케스트레이션.
 - **`twin/Hud.tsx`** — 반투명 관제 HUD(선박·계류삭 리스트, KPI, 경보 배너, 범례).
