@@ -94,6 +94,7 @@ export function chainGeometry(curve: THREE.Curve<THREE.Vector3>, withSensor: boo
     new THREE.TubeGeometry(new SubCurve(curve, u(s0), u(s1)), Math.max(4, Math.ceil((s1 - s0) / 1.5)), ROPE_REAL_R, 6, false);
   const link = (s: number) => orient(shackle(), at(s), dir(s));
 
+  // shortcut: plate always faces −z; on bow/stern curves it cuts slightly into the plating, orient by the hullHalfBeamAt slope if visible when zoomed.
   const hullEye = orient(padeyeGeometry(0.5, 0.11), at(0), new THREE.Vector3(0, 0, 1));
   const steel = [hullEye, link(SHACKLE / 2), link(L - SHACKLE / 2)];
   const ropes: THREE.BufferGeometry[] = [];
