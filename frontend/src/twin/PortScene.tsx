@@ -39,6 +39,8 @@ import {
   type TwinLayout,
 } from "./layout";
 import { Workers } from "./Workers";
+import { QuayFixtures } from "./models/QuayFixtures";
+import { BOLLARD_EYE, chainGeometry, isSensorLine, SensorStation, useRopeInflate } from "./models/MooringRig";
 
 /* ────────────────────────── shared helpers ─────────────────────────────── */
 
@@ -520,30 +522,11 @@ function Quay({ layout }: { layout: TwinLayout }) {
   const width = quayXMax - quayXMin + 160;
   const cx = (quayXMin + quayXMax) / 2;
 
-  const bodyRef = useRef<THREE.InstancedMesh>(null);
-  const capRef = useRef<THREE.InstancedMesh>(null);
-  const fenderRef = useRef<THREE.InstancedMesh>(null);
-
   const fenderXs = useMemo(() => {
     const xs: number[] = [];
     for (let x = quayXMin; x <= quayXMax; x += 30) xs.push(x);
     return xs;
   }, [quayXMin, quayXMax]);
-
-  useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    const place = (mesh: THREE.InstancedMesh | null, pts: [number, number, number][]) => {
-      if (!mesh) return;
-      pts.forEach((p, i) => {
-        m.makeTranslation(p[0], p[1], p[2]);
-        mesh.setMatrixAt(i, m);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    };
-    place(bodyRef.current, bollards.map((b) => [b.x, QUAY_TOP + 0.75, BOLLARD_Z]));
-    place(capRef.current, bollards.map((b) => [b.x, QUAY_TOP + 1.55, BOLLARD_Z]));
-    place(fenderRef.current, fenderXs.map((x) => [x, 1.3, 0.4]));
-  }, [bollards, fenderXs]);
 
   const cranes = useMemo(() => craneXs(quayXMin, quayXMax), [quayXMin, quayXMax]);
 
@@ -560,25 +543,7 @@ function Quay({ layout }: { layout: TwinLayout }) {
         <boxGeometry args={[width, 6, QUAY_DEPTH]} />
         <meshStandardMaterial color={mixHex("#363d47", "#69737f", day)} roughness={0.95} />
       </mesh>
-      {/* edge stripe */}
-      <mesh position={[cx, QUAY_TOP + 0.03, -0.9]}>
-        <boxGeometry args={[width, 0.08, 1.3]} />
-        <meshStandardMaterial color="#7d8ea0" emissive="#7d8ea0" emissiveIntensity={0.22} />
-      </mesh>
-      {/* fenders on the quay wall */}
-      <instancedMesh ref={fenderRef} args={[undefined, undefined, fenderXs.length]}>
-        <cylinderGeometry args={[1, 1, 2.6, 8]} />
-        <meshStandardMaterial color="#0d0f12" roughness={1} />
-      </instancedMesh>
-      {/* bollards */}
-      <instancedMesh ref={bodyRef} args={[undefined, undefined, bollards.length]}>
-        <cylinderGeometry args={[0.55, 0.65, 1.5, 10]} />
-        <meshStandardMaterial color="#171b20" metalness={0.55} roughness={0.5} />
-      </instancedMesh>
-      <instancedMesh ref={capRef} args={[undefined, undefined, bollards.length]}>
-        <cylinderGeometry args={[0.85, 0.7, 0.4, 10]} />
-        <meshStandardMaterial color="#1c2126" metalness={0.55} roughness={0.5} />
-      </instancedMesh>
+      <QuayFixtures bollards={bollards} fenderXs={fenderXs} cx={cx} width={width} />
       {/* container cranes + yard + light masts */}
       {cranes.map((x) => (
         <Crane key={x} x={x} />
@@ -1057,7 +1022,11 @@ function MooringLine({
 
   const curve = useMemo(() => {
     const [fx, fy, fz] = placement.fairlead;
-    const to = new THREE.Vector3(placement.bollard.x, QUAY_TOP + 1.7, BOLLARD_Z);
+    const to = new THREE.Vector3(
+      placement.bollard.x + BOLLARD_EYE[0],
+      QUAY_TOP + BOLLARD_EYE[1],
+      BOLLARD_Z + BOLLARD_EYE[2],
+    );
     const from = new THREE.Vector3(fx, fy, fz);
     const dist = from.distanceTo(to);
     const sag = Math.min(3, Math.max(0.6, dist * 0.03));
@@ -1066,14 +1035,18 @@ function MooringLine({
     return new THREE.QuadraticBezierCurve3(from, mid, to);
   }, [placement]);
 
-  const tube = useMemo(() => new THREE.TubeGeometry(curve, 28, 0.5, 6, false), [curve]);
+  const withSensor = isSensorLine(status);
+  const chain = useMemo(() => chainGeometry(curve, withSensor), [curve, withSensor]);
+  const tube = chain.rope;
   const hit = useMemo(() => new THREE.TubeGeometry(curve, 12, 2.6, 5, false), [curve]);
   useEffect(
     () => () => {
-      tube.dispose();
+      chain.rope.dispose();
+      chain.steel.dispose();
+      chain.cell?.dispose();
       hit.dispose();
     },
-    [tube, hit],
+    [chain, hit],
   );
 
   useEffect(() => {
@@ -1096,18 +1069,28 @@ function MooringLine({
   });
 
   const mid = useMemo(() => curve.getPoint(0.5), [curve]);
+  const inflate = useRopeInflate(mid);
   const showTag = hovered || emphasized || risk === "DANGER";
 
   return (
     <group>
       <mesh geometry={tube}>
-        <meshStandardMaterial ref={mat} roughness={0.6} />
+        <meshStandardMaterial ref={mat} roughness={0.6} onBeforeCompile={inflate} />
       </mesh>
+      <mesh geometry={chain.steel}>
+        <meshStandardMaterial color="#8d9196" roughness={0.4} metalness={0.8} />
+      </mesh>
+      {chain.cell && (
+        <mesh geometry={chain.cell}>
+          <meshStandardMaterial color="#c9ccd0" roughness={0.35} metalness={0.8} />
+        </mesh>
+      )}
       {/* AR ghost pass: hull-occluded stretches stay readable at low opacity
           (mooring state is the primary datum of this view) */}
       <mesh geometry={tube} renderOrder={40}>
         <meshBasicMaterial
           ref={ghostMat}
+          onBeforeCompile={inflate}
           transparent
           opacity={!monitoringActive ? 0.08 : risk === "NORMAL" ? 0.16 : 0.42}
           depthTest={false}
@@ -1233,6 +1216,9 @@ function BollardMarker({
           </div>
         </Html>
       )}
+      <group position={[0, QUAY_TOP, BOLLARD_Z]}>
+        <SensorStation lines={lines} />
+      </group>
       {danger && <DangerZone x={0} radius={snapbackRadius(danger)} />}
     </group>
   );

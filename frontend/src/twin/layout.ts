@@ -83,6 +83,31 @@ function shipKind(vesselType?: string | null): ShipKind {
   return "generic";
 }
 
+/** Half-beam (m) of the hull plan at `dx` from midship — mirrors the shape in
+ *  PortScene `useHullGeometry` (flat side, quadratic bow from 0.3·L/2, 8 m stern round). */
+export function hullHalfBeamAt(dx: number, length: number, beam: number): number {
+  const hl = length / 2;
+  const hb = beam / 2;
+  if (dx >= hl * 0.3) {
+    // bow curve (0.3hl,-hb) → ctrl (0.78hl,-0.9hb) → (hl,0); x(t) increases monotonically
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 30; i++) {
+      const t = (lo + hi) / 2;
+      if (hl * (0.3 + 0.96 * t - 0.26 * t * t) < dx) lo = t;
+      else hi = t;
+    }
+    const t = lo;
+    return (1 - t) * (1 - t) * hb + 2 * (1 - t) * t * 0.9 * hb;
+  }
+  if (dx <= -hl + 8) {
+    // stern round (-hl,0) → ctrl (-hl,-0.9hb) → (-hl+8,-hb): x(t) = -hl + 8t²
+    const t = Math.sqrt(clamp((dx + hl) / 8, 0, 1));
+    return 2 * (1 - t) * t * 0.9 * hb + t * t * hb;
+  }
+  return hb;
+}
+
 export function shipDims(v: Vessel): ShipDims {
   const length = clamp(v.lengthOverallM ?? 170, 60, 360);
   const beam = clamp(length * 0.16, 11, 48);
@@ -225,7 +250,8 @@ export function computeTwinLayout(
       moorings.push({
         lineId: line.lineId,
         vesselId: ship.vessel.vesselId,
-        fairlead: [fx, ship.deckY + 1, ship.z - ship.beam / 2 + 0.4],
+        // hull-side padeye eye, 0.8 m below the deck edge, 0.16 m off the plating
+        fairlead: [fx, ship.deckY - 0.8, ship.z - hullHalfBeamAt(fx - ship.x, ship.length, ship.beam) - 0.16],
         bollard: post,
       });
     });

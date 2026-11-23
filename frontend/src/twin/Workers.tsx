@@ -91,7 +91,7 @@ export function Workers({ layout, lines, zones }: { layout: TwinLayout; lines: L
     return {
       homes: homes.length ? homes : layout.bollards.map((p) => p.x),
       obstacles: [
-        ...layout.bollards.map((p) => ({ x: p.x, z: BOLLARD_Z, r: 1.2 })),
+        ...layout.bollards.map((p) => ({ x: p.x, z: BOLLARD_Z, r: 1.6 })),
         ...craneXs(layout.quayXMin, layout.quayXMax).flatMap((cx) =>
           [-11, 11].flatMap((dx) => [-6, -36].map((z) => ({ x: cx + dx, z, r: 2.8 }))),
         ),
