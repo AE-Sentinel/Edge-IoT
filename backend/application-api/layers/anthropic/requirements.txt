@@ -1,0 +1,3 @@
+# Anthropic Python SDK for the assistant Lambda only (layer AnthropicSdkLayer).
+# boto3/botocore come from the Lambda runtime.
+anthropic==2.12.0
