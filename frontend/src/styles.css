@@ -965,3 +965,24 @@ button, input, select, textarea { font-family: inherit; }
   .row-actions { justify-content: flex-start; }
   .vessel-line-row { grid-template-columns: 1fr; }
 }
+
+/* ── AI 대응 가이드 대화 (AssistantChat) ─────────────────────────────────── */
+.ai-chat { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.ai-suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-chip {
+  padding: 6px 10px; border: 1px solid var(--hairline); border-radius: var(--r-sm);
+  background: var(--canvas); color: var(--body); font: inherit; font-size: 14px; line-height: 1.4; text-align: left; cursor: pointer;
+}
+.ai-chip:hover:not(:disabled) { background: var(--surface-soft); }
+.ai-chip:disabled { color: var(--muted); cursor: not-allowed; }
+.ai-thread { display: flex; flex-direction: column; gap: 12px; max-height: 360px; overflow-y: auto; }
+.ai-turn { display: flex; flex-direction: column; gap: 6px; }
+.ai-q { margin: 0; align-self: flex-end; max-width: 90%; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-soft); color: var(--ink); font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-a { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-progress { display: block; color: var(--muted); font-size: 14px; }
+.ai-note { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.ai-error { margin: 0; color: var(--danger); font-size: 14px; line-height: 1.5; }
+.ai-form { display: flex; flex-direction: column; gap: 6px; }
+.ai-input { resize: vertical; min-height: 64px; font-size: 15px; line-height: 1.5; }
+.ai-actions { display: flex; align-items: center; gap: 6px; }
+.ai-hint { flex: 1; color: var(--muted); font-size: 14px; }

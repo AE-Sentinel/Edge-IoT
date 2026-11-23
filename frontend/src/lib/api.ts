@@ -140,6 +140,9 @@ export const api = {
   getLine: (id: string) => req<LineStatus>("GET", `/v1/lines/${encodeURIComponent(id)}`),
   summary: () => req<DashboardSummary>("GET", "/v1/dashboard/summary"),
   marine: () => req<MarineContext>("GET", "/v1/port/marine"),
+  /** AI 대응 가이드 질문. 답변은 WebSocket assistant.* 프레임으로 도착함. */
+  assistantAsk: (body: { conversationId: string; requestId: string; connectionId: string; message: string }) =>
+    req<{ requestId: string; conversationId: string; status: string }>("POST", "/v1/assistant/messages", body),
   listEvents: (q: EventQuery = {}) =>
     req<EventRecord[]>("GET", `/v1/events${qs(q as Record<string, string | number | undefined>)}`),
   getEvent: (id: string) => req<EventRecord>("GET", `/v1/events/${encodeURIComponent(id)}`),

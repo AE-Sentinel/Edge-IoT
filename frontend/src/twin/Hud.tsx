@@ -9,6 +9,7 @@ import type {
   RiskLevel,
   Vessel,
 } from "../lib/types";
+import { AssistantChat } from "../components/AssistantChat";
 import { Panel } from "../components/Panel";
 import { RiskStatus } from "../components/RiskStatus";
 import { WORKFLOW_LABEL } from "../features/EventDetail";
@@ -241,7 +242,7 @@ export function TwinOverlay({
   );
 }
 
-/** 오른쪽 열 맨 위: 최근 주의·위험 경보의 AI 대응 가이드. */
+/** 오른쪽 열 맨 위: 최근 주의·위험 경보 요약(고정) + AI 대화(AssistantChat). */
 export function GuidancePanel({
   guidance,
   demo,
@@ -253,15 +254,8 @@ export function GuidancePanel({
 }) {
   const g = guidance?.guidance;
   return (
-    <Panel
-      title="AI 대응 가이드"
-      at={guidance?.at}
-      className="pn-guide"
-      empty={
-        !guidance &&
-        (demo ? "시연 모드에서는 AI 대응 가이드를 생성하지 않습니다." : "최근 주의·위험 경보가 없습니다.")
-      }
-    >
+    <Panel title="AI 대응 가이드" at={guidance?.at} className="pn-guide">
+      {!guidance && <p className="ai-note">최근 주의·위험 경보가 없습니다.</p>}
       {guidance && (
         <>
           <div className="pn-row">
@@ -287,11 +281,11 @@ export function GuidancePanel({
           )}
         </>
       )}
+      <AssistantChat demo={demo} />
     </Panel>
   );
 }
 
-/** 계류삭 현황: 선박을 고르면 그 선박의 계류삭, 아니면 전체를 위험 순서로 표시. */
 /** 최근 이벤트(대시보드 요약 API의 최신 5건). */
 export function RecentEventsPanel({
   events,

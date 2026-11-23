@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { assistantBus, routeAssistantFrame } from "./assistantBus";
 import { config } from "./config";
 import type { RealtimeConnectionState, RiskLevel, WsMessage, WsType } from "./types";
 
@@ -139,16 +140,20 @@ export function useWebSocket(
         if (stopped || ws !== socket) return;
         attempt = 0;
         setState("connected");
+        socket.send(JSON.stringify({ action: "whoami" })); // connection id for streamed AI answers
         connectedRef.current?.();
       };
       socket.onclose = () => {
         if (ws === socket) ws = null;
+        assistantBus.setConnectionId(null);
         if (!stopped) scheduleReconnect();
       };
       socket.onerror = () => socket.close();
       socket.onmessage = (evt) => {
         try {
-          const parsed = parseWsMessage(JSON.parse(evt.data));
+          const raw = JSON.parse(evt.data);
+          if (routeAssistantFrame(raw)) return;
+          const parsed = parseWsMessage(raw);
           if (!parsed) return;
           setLastMessageAt(new Date().toISOString());
           messageRef.current(parsed);
