@@ -594,9 +594,11 @@ function Quay({ layout }: { layout: TwinLayout }) {
 
 /* ────────────────────────── ships ──────────────────────────────────────── */
 
-const HULL_COLORS = ["#33414f", "#3a4a5c", "#41525f", "#2f4050", "#4a5665"];
+// hull paints seen at Sinseondae/Gamman berths: navy, maroon, black, light blue, green
+const HULL_COLORS = ["#22324a", "#6e2420", "#1c1f24", "#6f9bb3", "#2f5a45"];
+const ANTIFOULING = "#7c2b22";
 
-function useHullGeometry({ length, beam, deckY }: ShipDims) {
+function useHullGeometry({ length, beam, deckY }: ShipDims, hullColor: string) {
   const geom = useMemo(() => {
     const hl = length / 2;
     const hb = beam / 2;
@@ -608,11 +610,19 @@ function useHullGeometry({ length, beam, deckY }: ShipDims) {
     s.lineTo(-hl + 8, hb);
     s.quadraticCurveTo(-hl, hb * 0.9, -hl, 0);
     s.quadraticCurveTo(-hl, -hb * 0.9, -hl + 8, -hb);
-    const g = new THREE.ExtrudeGeometry(s, { depth: deckY + 3, bevelEnabled: false });
+    const depth = deckY + 3;
+    const g = new THREE.ExtrudeGeometry(s, { depth, steps: Math.ceil(depth), bevelEnabled: false });
     g.rotateX(-Math.PI / 2);
     g.translate(0, -3, 0); // 3 m of hull below the waterline
+    // red-brown antifouling up to a boot-top ~0.6 m above the waterline, hull paint above
+    const pos = g.attributes.position;
+    const paint = new THREE.Color(hullColor);
+    const anti = new THREE.Color(ANTIFOULING);
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) (pos.getY(i) <= 0.6 ? anti : paint).toArray(colors, i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return g;
-  }, [length, beam, deckY]);
+  }, [length, beam, deckY, hullColor]);
   useEffect(() => () => geom.dispose(), [geom]);
   return geom;
 }
@@ -724,8 +734,8 @@ function ShipModel({ dims, seed }: { dims: ShipDims; seed: number }) {
   const night = 1 - day;
   const { length, beam, deckY } = dims;
   const hl = length / 2;
-  const hull = useHullGeometry(dims);
-  const hullColor = useMemo(() => HULL_COLORS[seed % HULL_COLORS.length], [seed]);
+  const hullColor = HULL_COLORS[seed % HULL_COLORS.length];
+  const hull = useHullGeometry(dims, hullColor);
   const houseH = deckY * 0.9;
 
   return (
@@ -733,7 +743,7 @@ function ShipModel({ dims, seed }: { dims: ShipDims; seed: number }) {
       <mesh geometry={hull}>
         {/* slight emissive lift so the dark hull reads against the night sea */}
         <meshStandardMaterial
-          color={hullColor}
+          vertexColors
           roughness={0.75}
           metalness={0.15}
           emissive="#182430"
@@ -743,7 +753,7 @@ function ShipModel({ dims, seed }: { dims: ShipDims; seed: number }) {
       {/* superstructure aft */}
       <mesh position={[-hl * 0.62, deckY + houseH / 2, 0]}>
         <boxGeometry args={[length * 0.13, houseH, beam * 0.72]} />
-        <meshStandardMaterial color="#c9d2da" roughness={0.6} />
+        <meshStandardMaterial color="#e6e8e8" roughness={0.6} />
       </mesh>
       {/* bridge-deck window band */}
       <mesh position={[-hl * 0.62, deckY + houseH * 0.82, 0]}>
