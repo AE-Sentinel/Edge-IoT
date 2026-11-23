@@ -15,7 +15,7 @@ NOW = datetime(2026, 11, 24, 14, 35, tzinfo=ms.KST)
 
 def _obs(hhmm: str, tide: float, day: str = "2026-11-24") -> dict:
     return {
-        "obsvtrNm": "부산", "lat": 35.096, "lot": 129.035, "obsrvnDt": f"{day} {hhmm}:00",
+        "obsvtrNm": "부산", "lat": 35.09638, "lot": 129.03527, "obsrvnDt": f"{day} {hhmm}",  # real format: no seconds
         "bscTdlvHgt": tide, "wspd": 6.2, "wndrct": 315, "maxMmntWspd": 9.8,
         "artmp": 12.1, "atmpr": 1021.3, "wtem": 17.4, "crsp": "-", "crdir": None,
     }
@@ -42,7 +42,7 @@ TIDES = {
 class ParseItemsTest(unittest.TestCase):
     def test_wrapped_list_and_single_item(self) -> None:
         many = {"response": {"header": {"resultCode": "00"}, "body": {"items": {"item": [{"a": 1}, {"a": 2}]}}}}
-        one = {"header": {"resultCode": "00"}, "body": {"items": {"item": {"a": 1}}}}
+        one = {"header": {"resultCode": "00", "resultMsg": "NORMAL_SERVICE"}, "body": {"items": {"item": {"a": 1}}}}  # real envelope: no "response" wrapper
         empty = {"header": {"resultCode": "00"}, "body": {"items": ""}}
         self.assertEqual(len(khoa_client.parse_items(many)), 2)
         self.assertEqual(khoa_client.parse_items(one), [{"a": 1}])
