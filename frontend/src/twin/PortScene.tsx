@@ -44,6 +44,8 @@ import { QuaySurface } from "./models/QuaySurface";
 import { CRANE_LIGHTS, StsCrane } from "./models/StsCrane";
 import { BRIDGE, bridgeGeometry, LAND_HILLS, terrainGeometry, YEONGDO } from "./models/Backdrop";
 import { BOLLARD_EYE, chainGeometry, isSensorLine, SensorStation, useRopeInflate } from "./models/MooringRig";
+import { City } from "./models/City";
+import { SkylinePanorama } from "./models/SkylinePanorama";
 
 /* ────────────────────────── shared helpers ─────────────────────────────── */
 
@@ -279,45 +281,9 @@ function Sun() {
   );
 }
 
-/** Yard landmass, city blocks and forested hills behind the port. */
+/** Yard landmass, city blocks, far skyline photo and forested hills behind the port. */
 function Land() {
   const day = useContext(DayCtx);
-  const cityRef = useRef<THREE.InstancedMesh>(null);
-  const city = useMemo(() => {
-    const r = rng(20260708);
-    return range(46).map(() => ({
-      x: (r() - 0.5) * 3400,
-      z: -430 - r() * 380,
-      w: 36 + r() * 70,
-      d: 30 + r() * 50,
-      h: 45 + r() * 150,
-      tint: 0.7 + r() * 0.5,
-    }));
-  }, []);
-
-  useLayoutEffect(() => {
-    const mesh = cityRef.current;
-    if (!mesh) return;
-    const m = new THREE.Matrix4();
-    const base = mixHex("#1b2836", "#cfd1cc", day); // Busan apartment blocks read light beige-white by day
-    const col = new THREE.Color();
-    city.forEach((b, i) => {
-      m.compose(
-        new THREE.Vector3(b.x, 2.5 + b.h / 2, b.z),
-        new THREE.Quaternion(),
-        new THREE.Vector3(b.w, b.h, b.d),
-      );
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, col.copy(base).multiplyScalar(b.tint));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [city, day]);
-
-  const beacons = useMemo(
-    () => city.filter((_, i) => i % 6 === 0).map((b) => [b.x, 2.5 + b.h + 4, b.z] as [number, number, number]),
-    [city],
-  );
 
   const hills = useMemo(
     () => ({
@@ -336,14 +302,8 @@ function Land() {
         <boxGeometry args={[8000, 5, 1900]} />
         <meshStandardMaterial color={mixHex("#121924", "#6d7883", day)} roughness={1} />
       </mesh>
-      <instancedMesh ref={cityRef} args={[undefined, undefined, city.length]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.95} />
-      </instancedMesh>
-      {day < 0.8 &&
-        beacons.map((p, i) => (
-          <Glow key={i} position={p} color="#ffb36b" scale={16} opacity={0.55 * (1 - day)} />
-        ))}
+      <City day={day} />
+      <SkylinePanorama day={day} />
       {/* forested hills behind the terminals, Yeongdo across the fairway */}
       {[hills.land, hills.yeongdo].map((g, i) => (
         <mesh key={i} geometry={g}>
