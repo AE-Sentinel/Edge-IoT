@@ -195,19 +195,52 @@
 | 영도(봉래산) | x 1,100~3,700, z 2,600~4,300, 정점 3개(최고 약 430 m). 부산항대교 바다 쪽 끝과 이어짐 |
 | 가장자리 | 경계에서 450 m 안쪽부터 기준 높이로 낮춤. 육지 경계 3.2~4.3 m(바닥판 2.5 m 위), 영도 경계는 해수면 아래 |
 | 색 | 정점 색 숲 녹색 2단계, 높은 능선에 바위색 혼합. 밤에는 색조로 어둡게 처리 |
-| 도시 블록 | 낮 기준색 `#cfd1cc`(밝은 아파트 외벽) |
+
+**6-4. 도시 블록은 CC0 파사드 텍스처를 입힌 인스턴스 상자로 만듭니다.** 이전 장면은 흰 상자 46개였습니다. 코드는 `frontend/src/twin/models/City.tsx`입니다.
+
+| 항목 | 값 |
+|---|---|
+| 배치 | x -2,730~2,730, z -372~-996의 70 × 78 m 격자 셀 중 64 %에 1동씩 배치. 449동, 시드 고정 |
+| 부산항대교 접속부 | x 2,100 ± 75 m 안에는 배치 안 함 |
+| 유형 | 아파트 판상형(폭 46~58 m, 깊이 15~19 m, 높이 55~115 m), 저층·중층(높이 12~38 m), 유리 고층(높이 120~215 m, 36동) |
+| 아파트 외벽 | ambientCG `Facade018A`의 벽돌을 밝은 콘크리트색으로 탈색. 18 × 17.4 m 반복(6층 × 6칸, 층고 2.9 m) |
+| 유리 고층 외벽 | ambientCG `Facade002`. 36 × 36 m 반복(10층 × 16칸, 층고 3.6 m) |
+| 텍스처 좌표 | 월드 좌표 기준(u는 벽면 방향, v는 바닥판 위 높이). 회전한 건물도 층고 유지 |
+| 지붕 | 회색 `#8b8f93` 단색 |
+| 밤 창문 | `day` 0.65 미만부터 점등. 층별 점등 비율 4~46 %(평균 25 %), 창문 칸별 해시로 결정해 깜박임 없음. 18 %는 차가운 백색 |
+| 밤 외벽 | 인스턴스 색에 일광 계수 0.14~1.0배 적용(장면 환경광이 밤에도 어두워지지 않기 때문) |
+| 항공 장애등 | 높이 110 m 초과 53동 옥상의 주황 점. 밤에만 표시 |
+
+**6-5. 먼 산 능선과 시가지는 CC BY-SA 3.0 사진을 원통형 띠에 표시합니다.** 띠가 지형 바깥에 있어 3D 산지 위와 골짜기 사이로 능선과 고층 건물만 보입니다. 코드는 `frontend/src/twin/models/SkylinePanorama.tsx`입니다.
+
+| 항목 | 값 |
+|---|---|
+| 원본 | Glabb, `Busan Harbor Bridge1.jpg`(2022-09-29 드론 촬영). 북항, 부산역 일대와 남구 방향 |
+| 사용 범위 | 원본 4000 × 2250의 행 430~860 중 열 0~1600과 2960~4000. 부산항대교 주탑과 케이블이 없는 두 구간 |
+| 결합 | 두 구간을 60 px 교차 혼합. 능선 윤곽은 접합부 280 px 구간에서 선형 보간 |
+| 하늘 제거 | 상단 40행으로 하늘색 모델(x 1차, y 2차)을 적합하고 3회 반복. 하늘색과의 거리 0.035 초과가 5행 연속인 첫 행을 윤곽으로 사용. 15열 중앙값 필터, 2 px 부드러운 경계 |
+| 양 끝 | 140 px 구간에서 투명도 0으로 감소 |
+| 배치 | 반지름 2,900 m 원통, 중심 방위 160°, 호 97°, 높이 -30~790 m |
+| 낮 | 원본 색에 지평선 색 18 % 혼합 |
+| 밤 | 휘도 기반 어두운 실루엣에 지평선 색 35 % 혼합. 원본 휘도 0.78 이상이고 띠 아래쪽 55 % 안의 화소에만 2 × 2 텍셀 칸의 20 %에 따뜻한 점 조명 표시. 능선 휘도 p90이 0.73이라 능선에는 표시 안 함 |
+| 태양 방향 | 원본은 촬영자 뒤쪽에서 비춘 순광. 장면 태양도 바다 쪽(+z)이라 일치 |
 
 ## 7. 에셋 출처와 처리 절차
 
-**7-1. 저장소에 포함한 외부 에셋은 3건이며 모두 Poly Haven CC0입니다.** 라이선스는 <https://polyhaven.com/license>에서 2026-11-24에 확인했습니다. 화면의 "에셋 출처" 링크(`frontend/public/twin/credits.html`)에도 같은 목록이 있습니다.
+**7-1. 저장소에 포함한 외부 에셋은 6건입니다.** Poly Haven CC0 3건, ambientCG CC0 2건, Wikimedia Commons CC BY-SA 3.0 사진 1건입니다. 라이선스는 2026-11-24에 <https://polyhaven.com/license>, <https://docs.ambientcg.com/license/>, Commons 파일 페이지 원문에서 확인했습니다. 화면의 "에셋 출처" 링크(`frontend/public/twin/credits.html`)에도 같은 목록이 있습니다.
 
 | 에셋 | 저작자 | 라이선스 | 저장소 파일 | 크기 |
 |---|---|---|---|---:|
 | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | CC0 | `env/sky_1k.hdr`, `env/sky_4k.jpg` | 1.4 MB, 0.7 MB |
 | [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001) | Dimitrios Savva, Rico Cilliers | CC0 | `tex/concrete_floor_{diff,nor_gl,rough}.jpg` | 0.4 MB |
 | [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) | Charlotte Baglioni, Dario Barresi | CC0 | `tex/concrete_wall_{diff,nor_gl}.jpg` | 1.1 MB |
+| [Facade 018 A](https://ambientcg.com/view?id=Facade018A) | ambientCG | CC0 | `city/facade_res.jpg`, `city/facade_res_mask.png` | 0.25 MB |
+| [Facade 002](https://ambientcg.com/view?id=Facade002) | ambientCG | CC0 | `city/facade_glass.jpg`, `city/facade_glass_mask.png` | 0.13 MB |
+| [Busan Harbor Bridge1.jpg](https://commons.wikimedia.org/wiki/File:Busan_Harbor_Bridge1.jpg) | Glabb | CC BY-SA 3.0 | `city/skyline.webp` | 0.14 MB |
 
-추가 에셋 합계는 3.6 MB이며 예산(30 MB) 안입니다.
+추가 에셋 합계는 4.1 MB이며 예산(30 MB) 안입니다.
+
+Commons 파일의 라이선스 틀은 `{{Licensed-FoP|{{PD-structure|KOR}}|{{self|cc-by-sa-3.0}}}}`입니다. API 메타데이터의 "Public domain" 표기는 구조물 항목만 가리킵니다. 사진은 CC BY-SA 3.0이므로 `skyline.webp`도 CC BY-SA 3.0으로 배포합니다.
 
 **7-2. 에셋 교체 절차**
 
@@ -219,9 +252,17 @@
 
 **7-3. 외부 선박·STS 크레인 GLB는 사용하지 않습니다.** Poly Haven에는 현대식 화물선, 크레인 모델이 없습니다. Sketchfab, CGTrader 등은 로그인해야 내려받을 수 있습니다. 선박은 5절의 Blender 스크립트로 생성하고, 크레인과 부산항대교는 레퍼런스 사진을 기준으로 코드에서 생성합니다.
 
+**7-4. 도시 에셋 생성 절차**
+
+1. 원본을 에셋마다 새 빈 폴더에 내려받으십시오. 사진은 `https://upload.wikimedia.org/wikipedia/commons/7/75/Busan_Harbor_Bridge1.jpg`, 파사드는 `https://ambientcg.com/get?file=Facade018A_1K-JPG.zip`, `https://ambientcg.com/get?file=Facade002_1K-JPG.zip`입니다.
+2. zip에서는 `*_Color.jpg`만 추출하십시오. 내려받은 파일 안의 코드(`.blend`, `.usdc` 등)는 열거나 실행하지 마십시오.
+3. `blender -b --factory-startup --python frontend/scripts/blender/city_assets.py -- <사진> <Facade018A Color> <Facade002 Color> <출력 폴더>`를 실행하십시오.
+4. `cwebp -q 82 -alpha_q 90 <출력 폴더>/skyline.png -o frontend/public/twin/city/skyline.webp`로 원경 띠를 인코딩하십시오. 나머지 4개 파일은 `frontend/public/twin/city/`로 복사하십시오.
+5. `credits.html`과 7-1 표를 함께 갱신하십시오.
+
 ## 8. 레퍼런스 사진
 
-**8-1. 형태, 색, 비율 확인에는 Wikimedia Commons의 CC 라이선스 사진을 참고했습니다.** 저장소에는 포함하지 않았고 화면에도 사용하지 않습니다. 따라서 저작자 표시 의무가 없습니다. 참고한 분류는 아래와 같습니다.
+**8-1. 형태, 색, 비율 확인에는 Wikimedia Commons의 CC 라이선스 사진을 참고했습니다.** 아래 분류의 사진은 참고만 했고 저장소와 화면에 포함하지 않았습니다. 화면에 직접 사용한 사진 1건은 7-1 표와 `credits.html`에 저작자를 표시했습니다. 참고한 분류는 아래와 같습니다.
 
 | 대상 | Commons 분류 |
 |---|---|
@@ -234,6 +275,7 @@
 
 ## 관련 자료
 
-- 코드: `frontend/src/twin/models/`(`QuayFixtures.tsx`, `MooringRig.tsx`, `QuaySurface.tsx`, `StsCrane.tsx`, `Backdrop.tsx`), `frontend/src/twin/layout.ts`(`hullHalfBeamAt`)
+- 코드: `frontend/src/twin/models/`(`QuayFixtures.tsx`, `MooringRig.tsx`, `QuaySurface.tsx`, `StsCrane.tsx`, `Backdrop.tsx`, `City.tsx`, `SkylinePanorama.tsx`), `frontend/src/twin/layout.ts`(`hullHalfBeamAt`)
+- 도시 에셋 생성 스크립트: `frontend/scripts/blender/city_assets.py`
 - 화면 출처 페이지: `frontend/public/twin/credits.html`
 - 시연 장치 사진: 사용자 제공(2026-11-24), 저장소에 포함하지 않음
