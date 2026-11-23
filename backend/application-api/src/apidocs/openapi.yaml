@@ -1441,6 +1441,10 @@ components:
         lat: { type: number, nullable: true, example: 34.7842 }
         lon: { type: number, nullable: true, example: 126.517 }
         status: { type: string, enum: [BERTHED, APPROACHING, DEPARTED] }
+        callSign: { type: string, nullable: true, description: Port-MIS 호출부호(실데이터 선박에서 등록한 경우) }
+        nationality: { type: string, nullable: true, description: Port-MIS 선박국가명 }
+        grossTonnage: { type: number, nullable: true, description: Port-MIS 국제총톤수 }
+        portCallArrivedAt: { type: string, format: date-time, nullable: true, description: Port-MIS 입항 일시 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
@@ -1458,6 +1462,10 @@ components:
         lat: { type: number }
         lon: { type: number }
         status: { type: string, enum: [BERTHED, APPROACHING, DEPARTED] }
+        callSign: { type: string }
+        nationality: { type: string }
+        grossTonnage: { type: number }
+        portCallArrivedAt: { type: string, format: date-time }
 
     VesselUpdate:
       type: object
@@ -1472,6 +1480,10 @@ components:
         lat: { type: number }
         lon: { type: number }
         status: { type: string, enum: [BERTHED, APPROACHING, DEPARTED] }
+        callSign: { type: string }
+        nationality: { type: string }
+        grossTonnage: { type: number }
+        portCallArrivedAt: { type: string, format: date-time }
 
     VesselResponse:
       allOf:

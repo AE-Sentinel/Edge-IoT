@@ -961,6 +961,10 @@ def _vessel_from_dict(d: dict) -> VesselRecord:
         lat=d.get("lat"),
         lon=d.get("lon"),
         status=d.get("status", "BERTHED"),
+        callSign=d.get("callSign"),
+        nationality=d.get("nationality"),
+        grossTonnage=d.get("grossTonnage"),
+        portCallArrivedAt=d.get("portCallArrivedAt"),
     )
 
 
