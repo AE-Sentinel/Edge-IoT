@@ -450,7 +450,12 @@ Resources:
           WEBSOCKET_ENDPOINT: !Sub "https://${WebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/${WebSocketStageName}"
           IOT_SENSOR_DISCOVERY_ENABLED: "true"
           RESPONSE_GUIDANCE_FUNCTION_NAME: !Ref ResponseGuidanceFunction
+          # GET /v1/port/marine: KHOA open data (data.go.kr Decoding key as SecureString)
+          DATA_GO_KR_KEY_PARAM: /ae-sentinel/data-go-kr-service-key
+          KHOA_STATION: DT_0005
       Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: ae-sentinel/data-go-kr-service-key
         - DynamoDBCrudPolicy: { TableName: !Ref LinesTable }
         - DynamoDBCrudPolicy: { TableName: !Ref EventsTable }
         - DynamoDBCrudPolicy: { TableName: !Ref AlertsTable }

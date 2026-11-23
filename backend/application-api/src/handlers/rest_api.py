@@ -10,6 +10,7 @@ A single router Lambda serving all ``/v1`` routes plus self-hosted API docs.
              POST             /v1/events/{eventId}/ack
              POST             /v1/events/{eventId}/workflow
     Dashboard GET             /v1/dashboard/summary
+    Port     GET              /v1/port/marine       (KHOA 부산 조위·풍속·유속 실측, 5분 캐시)
     Alerts   GET              /v1/alerts            (query: limit)
              GET/DELETE       /v1/alerts/{alertId}
              POST             /v1/alerts/test
@@ -39,7 +40,7 @@ from common.errors import AppError, ROUTE_NOT_FOUND
 from common.ids import new_request_id
 from models import records
 from repositories.app_repository import get_repository
-from services import command_service, query_service
+from services import command_service, marine_service, query_service
 
 log = logging.getLogger(__name__)
 
@@ -109,6 +110,8 @@ def _route(event: dict, repo):
     # --- dashboard ---
     if seg == ["dashboard", "summary"] and method == "GET":
         return query_service.dashboard_summary(repo)
+    if seg == ["port", "marine"] and method == "GET":
+        return marine_service.marine_context()
 
     # --- alerts ---
     if seg == ["alerts", "test"] and method == "POST":
