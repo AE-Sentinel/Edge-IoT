@@ -277,4 +277,16 @@ export interface LiveData {
   realtimeState: RealtimeConnectionState;
   lastRealtimeAt: string | null;
   liveReadings: Record<string, LiveSensorReading>;
+  /** 최근 주의·위험 경보의 AI 대응 가이드(대시보드 오른쪽 열 맨 위). */
+  guidance?: GuidanceSnapshot | null;
+}
+
+export interface GuidanceSnapshot {
+  eventId?: string | null;
+  lineId: string;
+  riskLevel: RiskLevel;
+  riskScore: number;
+  at: string;
+  guidance?: GuidanceContent | null;
+  message?: string | null;
 }

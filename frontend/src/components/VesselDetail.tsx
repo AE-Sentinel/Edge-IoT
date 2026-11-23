@@ -2,9 +2,9 @@ import type { LineStatus, RiskLevel, Vessel, VesselStatus } from "../lib/types";
 import { effectiveRisk, isLineMonitoringActive } from "../twin/palette";
 
 const RISK_COLOR: Record<RiskLevel, string> = {
-  NORMAL: "#6f8476",
-  CAUTION: "#b0894f",
-  DANGER: "#a8493f",
+  NORMAL: "var(--normal)",
+  CAUTION: "var(--caution)",
+  DANGER: "var(--danger)",
 };
 const RISK_LABEL: Record<RiskLevel, string> = { NORMAL: "정상", CAUTION: "주의", DANGER: "위험" };
 const STATUS_LABEL: Record<VesselStatus, string> = {
@@ -82,7 +82,7 @@ export function VesselDetail({
                 <button className="rail-item" key={l.lineId} onClick={() => onOpenLine(l)}>
                   <span className={`dot ${monitoringActive ? `dot--${risk}` : "dot--OFFLINE"}`} />
                   <span className="rail-id">{l.lineId}</span>
-                  <span className="muted" style={{ fontSize: 11 }}>
+                  <span className="muted" style={{ fontSize: 14 }}>
                     {l.sensorMode === "DEVICE" ? l.sensorId : l.sensorMode === "VIRTUAL" ? "시연용" : "센서 미연동"}
                   </span>
                   <span className="badge" style={{ marginLeft: 2 }}>
@@ -92,7 +92,7 @@ export function VesselDetail({
                     <i
                       style={{
                         width: `${Math.round((monitoringActive ? l.riskScore : 0) * 100)}%`,
-                        background: monitoringActive ? RISK_COLOR[risk] : "#7d8792",
+                        background: monitoringActive ? RISK_COLOR[risk] : "var(--offline)",
                       }}
                     />
                   </span>
@@ -106,7 +106,7 @@ export function VesselDetail({
             </div>
           </div>
 
-          <div className="muted" style={{ fontSize: 11 }}>
+          <div className="muted" style={{ fontSize: 14 }}>
             {vessel.vesselId} · 갱신 {vessel.updatedAt}
           </div>
         </div>

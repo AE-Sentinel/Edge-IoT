@@ -1,18 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
-import { EventDetail } from "./EventDetail";
+import { EventDetail, WORKFLOW_LABEL } from "./EventDetail";
 import { EventForm } from "../components/EventForm";
-import type { EventRecord, EventWorkflowStatus, LiveData, RiskLevel } from "../lib/types";
-
-const RISK_LABEL: Record<RiskLevel, string> = { NORMAL: "정상", CAUTION: "주의", DANGER: "위험" };
-const WORKFLOW_LABEL: Record<EventWorkflowStatus, string> = {
-  NEW: "신규",
-  ACKNOWLEDGED: "확인",
-  IN_PROGRESS: "조치 중",
-  RESOLVED: "완료",
-  FALSE_POSITIVE: "오탐",
-};
+import { RiskStatus } from "../components/RiskStatus";
+import type { EventRecord, LiveData } from "../lib/types";
+import { RISK_LABEL } from "../twin/palette";
 
 export function EventsHistory() {
   const { lines } = useOutletContext<LiveData>();
@@ -64,7 +57,10 @@ export function EventsHistory() {
   return (
     <div className="page">
       <div className="page-head">
-        <h2>이벤트 이력</h2>
+        <div>
+          <h2>이벤트 이력</h2>
+          <p>주의·위험 이벤트를 찾아 조치 상태와 메모를 기록합니다.</p>
+        </div>
         <button className="btn btn-accent" onClick={() => setCreating(true)}>
           + 이벤트 생성
         </button>
@@ -88,7 +84,7 @@ export function EventsHistory() {
           <option value="DANGER">위험</option>
           <option value="CAUTION">주의</option>
         </select>
-        <span className="muted" style={{ alignSelf: "center", fontSize: 12 }}>
+        <span className="muted" style={{ fontSize: 14 }}>
           정상 측정은 추세 분석용으로 저장되며 이 목록에서는 제외됩니다.
         </span>
       </div>
@@ -103,14 +99,11 @@ export function EventsHistory() {
         <div className="rail">
           {events.map((ev) => (
             <div className="evt-row" key={ev.eventId}>
-              <span className="t">{ev.createdAt.replace("T", " ").slice(0, 19)}</span>
-              <span className={`dot dot--${ev.riskLevel}`} />
+              <span className="t">{new Date(ev.createdAt).toLocaleString("ko-KR", { hour12: false })}</span>
               <strong>{ev.lineId}</strong>
+              <RiskStatus risk={ev.riskLevel} label={`${RISK_LABEL[ev.riskLevel]} ${ev.riskScore.toFixed(2)}`} />
               <span className="muted">
-                {RISK_LABEL[ev.riskLevel]} · {ev.riskScore.toFixed(2)}
-              </span>
-              <span className="muted">
-                {WORKFLOW_LABEL[ev.workflowStatus ?? "NEW"]} · {ev.acknowledged ? "Ack" : "미확인"}
+                {WORKFLOW_LABEL[ev.workflowStatus ?? "NEW"]} · {ev.acknowledged ? "확인됨" : "미확인"}
               </span>
               <span className="row-actions">
                 <button className="btn-sm" onClick={() => setSelected(ev.eventId)}>

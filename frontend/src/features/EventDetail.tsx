@@ -9,7 +9,7 @@ const RISK_COLOR: Record<RiskLevel, string> = {
   DANGER: "var(--danger)",
 };
 const RISK_LABEL: Record<RiskLevel, string> = { NORMAL: "정상", CAUTION: "주의", DANGER: "위험" };
-const WORKFLOW_LABEL: Record<EventWorkflowStatus, string> = {
+export const WORKFLOW_LABEL: Record<EventWorkflowStatus, string> = {
   NEW: "신규",
   ACKNOWLEDGED: "확인",
   IN_PROGRESS: "조치 중",
@@ -190,7 +190,7 @@ export function EventDetail({
                   </div>
                   <div><span>담당자</span><b>{event.handledBy || "–"}</b></div>
                 </div>
-                <div className="muted" style={{ fontSize: 11, marginTop: 8 }}>
+                <div className="muted" style={{ fontSize: 14, marginTop: 8 }}>
                   Ack는 확인 기록이고, 처리 완료/오탐 종결은 별도 처리 상태로 남깁니다.
                 </div>
               </div>
@@ -234,7 +234,7 @@ export function EventDetail({
                 <div><span>hitCount (파생)</span><b>{fmt(asNum(event.features.hitCount))}</b></div>
                 <div><span>signalType</span><b>{String(event.features.signalType ?? "–")}</b></div>
               </div>
-              <div className="muted" style={{ fontSize: 11, lineHeight: 1.6, margin: "6px 2px 0" }}>
+              <div className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: "6px 2px 0" }}>
                 파생값 산식 — 실측 진동수 f를 taut-cable 관계(T ∝ f²)로 장력비
                 ρ = (f²−slack²)/(crit²−slack²) (기본 보정 slack 1 Hz · crit 6 Hz)로 정규화한 뒤,
                 모델 입력용 AE 프록시로 단조 변환: 진폭 45+51·ρ dB · SNR 6+56·ρ dB ·
@@ -267,7 +267,7 @@ export function EventDetail({
                   닫기
                 </button>
               </div>
-              <div className="muted" style={{ fontSize: 11 }}>
+              <div className="muted" style={{ fontSize: 14 }}>
                 {event.eventId} · model {event.modelVersion} · {event.createdAt}
               </div>
             </>

@@ -78,7 +78,7 @@ export function SettingsManage() {
           <h2>
             <Settings size={18} style={{ verticalAlign: -3 }} /> 환경 설정 — 위험 판정 대역
           </h2>
-          <div className="muted" style={{ fontSize: 12 }}>
+          <div className="muted" style={{ fontSize: 14 }}>
             센서 진동 주파수(Hz)별 정상 · 주의 · 위험 판정 구간을 설정합니다. 저장 즉시 이후
             모든 판독에 적용되며, 경보(이메일 · SMS) 발송 기준도 함께 바뀝니다.
           </div>
@@ -110,12 +110,12 @@ export function SettingsManage() {
                   value={form[key] ?? ""}
                   onChange={(e) => setForm((prev) => ({ ...prev, [key]: e.target.value }))}
                 />
-                <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{hint}</div>
+                <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>{hint}</div>
               </div>
             ))}
           </div>
 
-          <div className="muted" style={{ fontSize: 13, margin: "14px 0" }}>
+          <div className="muted" style={{ fontSize: 14, margin: "14px 0" }}>
             {parsed.valid ? (
               <>
                 미리보기: 유휴 <strong>&lt; {parsed.min} Hz</strong> · 정상{" "}
@@ -124,7 +124,7 @@ export function SettingsManage() {
                 <strong>{parsed.caution} Hz 이상</strong>
               </>
             ) : (
-              <span style={{ color: "#c0392b" }}>
+              <span style={{ color: "var(--danger)" }}>
                 유휴 상한 ≤ 정상 상한 ≤ 주의 상한 순서의 0 이상 숫자를 입력하세요.
               </span>
             )}
@@ -134,7 +134,7 @@ export function SettingsManage() {
             <button className="btn btn-accent" disabled={busy || !parsed.valid} onClick={save}>
               {busy ? "저장 중…" : "저장"}
             </button>
-            <span className="muted" style={{ fontSize: 12 }}>
+            <span className="muted" style={{ fontSize: 14 }}>
               최근 변경: {fmtDate(bands.updatedAt)}
             </span>
           </div>

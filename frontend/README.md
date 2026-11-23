@@ -4,6 +4,8 @@
 부산항 배경의 3D 디지털 트윈 위에서 선박 접안·계류삭 상태·볼라드 매핑·위험반경을
 실시간으로 보여주고, 선박/계류삭/볼라드 관리와 이벤트 이력을 제공한다.
 
+화면 디자인 규칙(토큰, 밝은·어두운 화면, 글자 크기, 화면 구성)은 [프론트엔드 디자인 시스템](../docs/docs/architecture/design.md)이 기준입니다.
+
 ## 기술 스택
 
 | 영역 | 사용 기술 |
@@ -20,9 +22,13 @@
 | 경로 | 화면 | 인증 |
 |---|---|---|
 | `/login` | 로그인 (Cognito · Google) | 공개 |
-| `/` | 관제 대시보드 — 부산항 디지털 트윈 | 필요 |
-| `/vessels` | 선박 · 계류삭 관리 (CRUD + 접안/출항) | 필요 |
+| `/` | 관제 대시보드 — 부산항 디지털 트윈 (`?vessel=` 선택 선박) | 필요 |
+| `/stats` | 통계 — 기간·선석별 주의·위험 이벤트 집계, 직전 기간 대비 | 필요 |
+| `/report` | 리포트 — 기간 요약 1장, 브라우저 인쇄·PDF 저장 | 필요 |
 | `/events` | 이벤트 이력 (필터·상세·확인) | 필요 |
+| `/vessels` | 선박 · 계류삭 관리 (CRUD + 접안/출항) | 필요 |
+| `/recipients` | SMS 수신자 관리 | 필요 |
+| `/settings` | 환경 설정 (위험 판정 대역) | 필요 |
 | `/demo` | 공개 시연 — 백엔드/로그인 없이 시뮬레이션 데이터로 트윈 구동 | 공개 |
 
 ---
@@ -31,6 +37,8 @@
 
 > 아래 캡처는 실제 렌더링 화면이다. 트윈/상세 화면은 `/demo`(시뮬레이션),
 > 관리 화면은 목업 데이터로 캡처했다.
+>
+> 주: 캡처는 2026-11-24 리디자인(상단바·사이드바·오른쪽 열 구성, SUIT 글꼴, 밝은·어두운 화면) 이전 화면입니다. 새 화면 캡처는 아직 반영하지 않았습니다.
 
 ### 인증
 
@@ -41,9 +49,11 @@
 
 ### 관제 대시보드 — 디지털 트윈
 
-현재 시각에 따라 낮/밤이 자동 전환된다. 계류삭 색상(위험 빨강 · 주의 노랑 · 정상
-녹색), 볼라드 매핑, 위험 시 스냅백 위험반경과 상단 경보 배너, 반투명 글래스 HUD
-(좌상단 관제 리스트 · 우상단 KPI · 우하단 시계 · 좌하단 범례·조작 힌트).
+화면 틀은 상단바(로고, 선석 토글, 대시보드·통계·리포트·이벤트 탭, 실시간 연결 상태, 사용 가이드, 화면 테마, 로그아웃), 왼쪽 사이드바(전체 현황, 선박 목록, 관리 메뉴), 본문으로 구성됩니다.
+
+대시보드 본문은 맨 위 KPI 띠(선박 수, 계류삭 정상·주의·위험 수), 왼쪽 3D 트윈 카드, 오른쪽 열(AI 대응 가이드, 계류삭 현황, 최근 이벤트)입니다. 3D 장면의 낮/밤은 현재 시각을 따르고, 화면 테마(밝은·어두운)는 장면 위 HUD와 패널에만 적용됩니다. 3D 장면 위에는 위험 경보 배너(상단), 범례·조작 힌트(왼쪽 아래), 시계(오른쪽 아래)만 표시합니다.
+
+선택 선박은 주소 `?vessel=<vesselId>`로 공유합니다. 사이드바 선박 목록, 선석 토글, 3D 장면 클릭이 같은 값을 사용하고, 값이 바뀌면 카메라가 해당 선박의 계류삭 시점으로 이동합니다.
 
 | 낮 (day) | 밤 (night) |
 |---|---|
@@ -103,16 +113,18 @@
 ```text
 src/
   auth/           # AuthProvider, RequireAuth, Login (Cognito/Amplify)
-  components/     # AppLayout, TopNav, VesselDetail/Form, LineForm,
+  components/     # AppLayout, Shell(상단바·사이드바·선석 토글), Panel, RiskStatus,
+                  #   charts(SVG 차트), PeriodFilter, VesselDetail/Form, LineForm,
                   #   BollardDetail/Form, Modal
-  features/       # Dashboard, TwinDemo, VesselsManage, EventsHistory,
-                  #   LineDetail, EventDetail, RopeScene
+  features/       # Dashboard, TwinDemo, Statistics, Report, VesselsManage,
+                  #   EventsHistory, LineDetail, EventDetail, RopeScene
   twin/           # 디지털 트윈: PortScene(3D), Hud, DigitalTwin, layout,
                   #   palette, daylight, demo, port 윈도 피처,
                   #   people(작업자 시뮬레이션), Workers
   twin/models/    # 실사화 형상: QuayFixtures, MooringRig, QuaySurface,
                   #   StsCrane, Backdrop
-  lib/            # api, types, config, amplify, useWebSocket, acoustic
+  lib/            # api, types, config, amplify, useWebSocket, acoustic,
+                  #   theme(밝은·어두운 화면), stats(통계 집계), useAbnormalEvents
 public/  twin/(CC0 하늘·콘크리트 에셋, credits.html)  wireframes/(screens 캡처)  tests/
 ```
 
@@ -125,9 +137,11 @@ public/  twin/(CC0 하늘·콘크리트 에셋, credits.html)  wireframes/(scree
   치수, 에셋 출처, 교체 절차는 [`docs/docs/architecture/twin-photoreal-assets.md`](../docs/docs/architecture/twin-photoreal-assets.md)가 기준입니다.
 - **`twin/people.ts`** — 안벽 작업자 배회·위험 반경 대피 시뮬레이션(three/react 의존 없음).
 - **`twin/Workers.tsx`** — 작업자 클레이 인형 InstancedMesh 표시와 집결지 마커.
-- **`twin/DigitalTwin.tsx`** — 씬 + HUD 조합, 선택/포커스 카메라(선박 선택 시 안벽
+- **`twin/DigitalTwin.tsx`** — 대시보드 구성(KPI 띠 + 3D 트윈 카드 + 오른쪽 열), 선택/포커스 카메라(선박 선택 시 안벽
   쪽에서 계류삭을 정면으로 보는 시점), 상세 슬라이드오버 오케스트레이션.
-- **`twin/Hud.tsx`** — 반투명 관제 HUD(선박·계류삭 리스트, KPI, 경보 배너, 범례).
+- **`twin/Hud.tsx`** — 3D 장면 위 오버레이(경보 배너·범례·시계)와 오른쪽 열 패널(KPI 띠, AI 대응 가이드, 계류삭 현황, 최근 이벤트).
+- **`components/Shell.tsx`** — 화면 틀(상단바·사이드바·743px 이하 서랍), 선석 토글, 선박 목록, 테마 버튼.
+- **`features/Statistics.tsx` · `features/Report.tsx`** — 주의·위험 이벤트 최신 200건(`GET /v1/events?riskLevel=ABNORMAL&limit=200`)을 화면에서 집계. 기간 안 이벤트가 200건을 초과하면 누락 시작 시각을 안내합니다.
 - **`features/LineDetail.tsx`** — 계류삭 실시간 상세 + AE 이벤트 특징량(v2) 표시.
 - **`components/BollardDetail.tsx`** — 볼라드 위치 정보 + 연결된 계류삭 관리.
 - **`features/LineDetail.tsx`** — 계류삭별 피에조 센서 목록 조회·클릭 연동 + 실시간 상세.

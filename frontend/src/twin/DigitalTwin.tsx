@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Plus, Siren } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bollard, LineStatus, LiveData } from "../lib/types";
 import { VesselDetail } from "../components/VesselDetail";
@@ -8,13 +10,28 @@ import { EventDetail } from "../features/EventDetail";
 import { LineDetail } from "../features/LineDetail";
 import { LineForm } from "../components/LineForm";
 import { PortScene, type FocusHandle } from "./PortScene";
-import { Hud } from "./Hud";
+import { GuidancePanel, KpiBand, LinesPanel, RecentEventsPanel, TwinOverlay } from "./Hud";
 import { approachState, computeTwinLayout, BOLLARD_Z, QUAY_TOP } from "./layout";
 
-/** Full-page Busan-port digital twin: 3D live scene + translucent control HUD. */
+/** 관제 대시보드(_maestro 구성): KPI 띠 + [3D 트윈 카드 | 오른쪽 열(AI 대응 가이드·계류삭·최근 이벤트)].
+ *  선택 선박은 주소 `?vessel=`로 공유해 사이드바·선석 토글·3D 장면이 같은 값을 사용. */
 export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boolean }) {
-  const { lines, vessels, bollards, loaded, error, reload, liveReadings } = live;
-  const [selectedVesselId, setSelectedVesselId] = useState<string | null>(null);
+  const { lines, vessels, bollards, loaded, error, reload, liveReadings, summary, guidance } = live;
+  const [params, setParams] = useSearchParams();
+  const selectedVesselId = params.get("vessel");
+  const setSelectedVesselId = useCallback(
+    (id: string | null) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (id) next.set("vessel", id);
+          else next.delete("vessel");
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
   const [detailVesselId, setDetailVesselId] = useState<string | null>(null);
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
   const [selectedBollardId, setSelectedBollardId] = useState<string | null>(null);
@@ -68,9 +85,8 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     [layoutKey],
   );
 
-  const focusVessel = useCallback(
+  const focusCamera = useCallback(
     (vesselId: string) => {
-      setSelectedVesselId(vesselId);
       const ship = layout.ships.find((s) => s.vessel.vesselId === vesselId);
       if (ship) {
         // 홋줄 관제 시점: 안벽(볼라드) 쪽에서 배를 바라봐 계류삭이 선체에 가리지
@@ -102,6 +118,17 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     },
     [layout, epoch],
   );
+  // 선택 선박이 바뀌면(사이드바·선석 토글·3D 클릭) 카메라 이동. 배치 재계산만으로는 다시 이동하지 않음
+  const focusRef = useRef(focusCamera);
+  focusRef.current = focusCamera;
+  useEffect(() => {
+    if (selectedVesselId) focusRef.current(selectedVesselId);
+  }, [selectedVesselId, loaded]);
+  // 3D·패널에서 같은 선박을 다시 누르면 주소가 그대로라 직접 카메라 이동
+  const focusVessel = (vesselId: string) => {
+    setSelectedVesselId(vesselId);
+    focusRef.current(vesselId);
+  };
 
   // Any line click opens its live status window (works in demo + live).
   const openLine = useCallback((line: LineStatus) => setSelectedLineId(line.lineId), []);
@@ -131,15 +158,16 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setSelectedVesselId]);
 
-  if (!loaded) {
-    return (
-      <div className={`twin-page ${demo ? "twin-page--full" : ""} center`}>
-        <div className="spin" />
-      </div>
-    );
-  }
+  const approachSub = (vesselId: string): string | null => {
+    const plan = layout.approaches.find((p) => p.vessel.vesselId === vesselId);
+    if (!plan) return null;
+    const st = approachState(plan, nowSec);
+    return st.arrived
+      ? "접안 대기 중"
+      : `잔여 ${(st.distM / 1000).toFixed(1)} km · 도착 예정 ${Math.max(1, Math.ceil(st.etaSec / 60))}분`;
+  };
 
   const detailVessel = vessels.find((v) => v.vesselId === detailVesselId) ?? null;
   const selectedLine = selectedLineId ? lines.find((l) => l.lineId === selectedLineId) ?? null : null;
@@ -147,42 +175,84 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     ? bollards.find((b) => b.bollardId === selectedBollardId) ?? null
     : null;
 
+  const selectedVessel = vessels.find((v) => v.vesselId === selectedVesselId) ?? null;
+
   return (
-    <div className={`twin-page ${demo ? "twin-page--full" : ""}`}>
-      <PortScene
-        layout={layout}
-        lines={lines}
-        selectedVesselId={selectedVesselId}
-        selectedBollardId={selectedBollardId}
-        nowSec={nowSec}
-        focus={focus}
-        hourOverride={hourOverride}
-        onSelectVessel={focusVessel}
-        onSelectLine={openLine}
-        onSelectBollard={(id) => {
-          setSelectedBollardId(id);
-          setSelectedLineId(null);
-        }}
-        onClearSelection={() => setSelectedVesselId(null)}
-      />
+    <div className="dash">
+      <KpiBand vessels={vessels} lines={lines} />
+      <div className="dash-grid">
+        <section className="card twin-card" aria-label="부산항 디지털 트윈">
+          <div className="twin-head">
+            <div>
+              <h2>부산항 디지털 트윈</h2>
+              <p>
+                {selectedVessel
+                  ? `${selectedVessel.berthId || "–"} 선석 · ${selectedVessel.name}`
+                  : "선박을 고르면 해당 계류삭으로 화면이 이동합니다."}
+              </p>
+            </div>
+            {!demo && (
+              <div className="tw-tools">
+                <button className="btn-sm" onClick={runTestAlert} disabled={testing}>
+                  <Siren size={16} aria-hidden />
+                  {testing ? "발송 중" : "테스트 경보"}
+                </button>
+                <button className="btn-sm" onClick={() => setCreatingBollard(true)} data-guide="bollard-setup">
+                  <Plus size={16} aria-hidden />
+                  볼라드 추가
+                </button>
+              </div>
+            )}
+          </div>
+          <div className="twin-stage">
+            {!loaded ? (
+              <div className="center twin-wait">
+                <div className="spin" />
+              </div>
+            ) : (
+              <>
+                <PortScene
+                  layout={layout}
+                  lines={lines}
+                  selectedVesselId={selectedVesselId}
+                  selectedBollardId={selectedBollardId}
+                  nowSec={nowSec}
+                  focus={focus}
+                  hourOverride={hourOverride}
+                  onSelectVessel={focusVessel}
+                  onSelectLine={openLine}
+                  onSelectBollard={(id) => {
+                    setSelectedBollardId(id);
+                    setSelectedLineId(null);
+                  }}
+                  onClearSelection={() => setSelectedVesselId(null)}
+                />
+                <TwinOverlay lines={lines} layout={layout} demo={demo} onSelectLine={openLine} />
+              </>
+            )}
+            {error && <div className="twin-error">데이터 로드 오류: {error}</div>}
+          </div>
+        </section>
 
-      <Hud
-        vessels={vessels}
-        lines={lines}
-        liveReadings={liveReadings}
-        layout={layout}
-        selectedVesselId={selectedVesselId}
-        nowSec={nowSec}
-        demo={demo}
-        testing={testing}
-        onSelectVessel={focusVessel}
-        onOpenVessel={setDetailVesselId}
-        onSelectLine={openLine}
-        onTestAlert={demo ? undefined : runTestAlert}
-        onAddBollard={demo ? undefined : () => setCreatingBollard(true)}
-      />
-
-      {error && <div className="twin-error">데이터 로드 오류: {error}</div>}
+        <aside className="dash-rail" aria-label="관제 패널">
+          <GuidancePanel guidance={guidance} demo={demo} onOpenEvent={setEventId} />
+          <LinesPanel
+            lines={lines}
+            liveReadings={liveReadings}
+            layout={layout}
+            vessel={selectedVessel}
+            vesselSub={selectedVessel?.status === "APPROACHING" ? approachSub(selectedVessel.vesselId) : null}
+            onSelectLine={openLine}
+            onOpenVessel={setDetailVesselId}
+          />
+          <RecentEventsPanel
+            events={summary?.recentEvents ?? []}
+            at={summary?.generatedAt}
+            demo={demo}
+            onOpen={setEventId}
+          />
+        </aside>
+      </div>
 
       {detailVessel && (
         <VesselDetail
