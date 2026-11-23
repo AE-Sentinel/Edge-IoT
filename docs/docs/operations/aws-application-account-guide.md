@@ -106,7 +106,9 @@ flowchart LR
 | PiezoIngestFunction | `ae-sentinel-app-ingest-piezo` | Lambda | 피에조(진동수 전용) 리딩 → AE 특징량 변환(T∝f²) → 동일 추론 파이프라인 | App |
 | SensorPresenceFunction | `ae-sentinel-app-sensor-presence` | Lambda | IoT 연결/해제·30초 heartbeat 반영 + 120초 timeout 오프라인 처리 | Edge↔App |
 | RestFunction | `ae-sentinel-app-rest` | Lambda | REST `/v1` 전체 라우터 | App |
-| WebSocketFunction | `ae-sentinel-app-ws` | Lambda | WebSocket `$connect`/`$disconnect` 연결 관리 | App |
+| WebSocketFunction | `ae-sentinel-app-ws` | Lambda | WebSocket `$connect`/`$disconnect` 연결 관리, `whoami` 경로에 연결 ID 응답 | App |
+| AssistantFunction | `ae-sentinel-app-assistant` | Lambda | AI 대응 가이드 답변(Claude Opus 5.5, 읽기 전용 도구, WebSocket 스트리밍) | App |
+| AnthropicSdkLayer | `ae-sentinel-app-anthropic-sdk` | Lambda Layer | Anthropic Python SDK. AssistantFunction에만 연결 | App |
 | RestApi | HTTP API `7vrzqs3ekb` | API Gateway (HTTP) | REST 엔드포인트 (`$default` 스테이지) | App |
 | WebSocketApi | WebSocket API `<ws-api-id>` | API Gateway (WS) | 실시간 푸시 (`prod` 스테이지) | App |
 | LinesTable | `ae-sentinel-app-lines` | DynamoDB | 계류삭 최신 상태 (PK `lineId`) | App |
@@ -114,6 +116,7 @@ flowchart LR
 | AlertsTable | `ae-sentinel-app-alerts` | DynamoDB | 알림 이력 (PK `alertId`) | App |
 | ConnectionsTable | `ae-sentinel-app-ws-connections` | DynamoDB | WebSocket 연결 ID (PK `connectionId`) | App |
 | VesselsTable | `ae-sentinel-app-vessels` | DynamoDB | 선박 정보 (PK `vesselId`, 위·경도 포함) | App |
+| AssistantTable | `ae-sentinel-app-assistant` | DynamoDB | AI 대화 감사 로그·이력(`pk`/`sk`, TTL 90일)과 사용자 잠금 | App |
 | DocsFunction | `ae-sentinel-app-docs` | Lambda | 공개 Swagger UI(`/docs`) + 스펙(`/openapi.yaml`) | App |
 | PreSignUpFunction | `ae-sentinel-app-presignup` | Lambda | Cognito 자체 가입 시 SSM 허용 이메일 목록 검사 | App |
 | AlertsTopic | `ae-sentinel-app-alerts` | SNS | 작업자 경보 발송 토픽 | App |
@@ -245,6 +248,12 @@ aws amplify start-deployment --profile ae-sentinel-v2 --region ap-northeast-2 \
 aws amplify update-app --profile ae-sentinel-v2 --region ap-northeast-2 --app-id d1cf48ghmi5y5c \
   --custom-rules '[{"source":"</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|glb|hdr|html)$)([^.]+$)/>","target":"/index.html","status":"200"}]'
 ```
+
+### AI 대응 가이드 (Claude on Bedrock)
+
+- `POST /v1/assistant/messages`가 질문을 접수해 `ae-sentinel-app-assistant`를 비동기 호출합니다. 답변은 WebSocket `assistant.*` 프레임으로 전송합니다.
+- 모델 호출에는 계정의 Anthropic 모델 약관 동의가 필요합니다. 2026-11-24 기준 미동의 상태(`agreementAvailability: NOT_AVAILABLE`)입니다.
+- 배포 절차, 권한, 감사 로그, 비용은 [AI 대응 가이드 대화](ai-assistant.md)가 기준입니다.
 
 ### 공개 데이터 인증키 (공공데이터포털)
 

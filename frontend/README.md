@@ -113,7 +113,7 @@
 ```text
 src/
   auth/           # AuthProvider, RequireAuth, Login (Cognito/Amplify)
-  components/     # AppLayout, Shell(상단바·사이드바·선석 토글), Panel, RiskStatus, MarinePanel,
+  components/     # AppLayout, Shell(상단바·사이드바·선석 토글), Panel, RiskStatus, MarinePanel, AssistantChat,
                   #   charts(SVG 차트), PeriodFilter, VesselDetail/Form, LineForm,
                   #   BollardDetail/Form, Modal
   features/       # Dashboard, TwinDemo, Statistics, Report, VesselsManage,
@@ -144,6 +144,7 @@ public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB, credits.h
 - **`twin/DigitalTwin.tsx`** — 대시보드 구성(KPI 띠 + 3D 트윈 카드 + 오른쪽 열), 선택/포커스 카메라(선박 선택 시 안벽
   쪽에서 계류삭을 정면으로 보는 시점), 상세 슬라이드오버 오케스트레이션.
 - **`twin/Hud.tsx`** — 3D 장면 위 오버레이(경보 배너·범례·시계)와 오른쪽 열 패널(KPI 띠, AI 대응 가이드, 최근 이벤트)과 계류삭 행(`LineRow`, 사이드바에서 재사용).
+- **`components/AssistantChat.tsx`** — "AI 대응 가이드" 패널 아래쪽 대화. 질문은 `POST /v1/assistant/messages`로 보내고, 답변은 WebSocket `assistant.*` 프레임(`lib/assistantBus.ts`가 전달)으로 스트리밍 표시합니다. 시연 모드에서는 안내만 표시합니다. 기준 문서는 [`docs/docs/operations/ai-assistant.md`](../docs/docs/operations/ai-assistant.md)입니다.
 - **`components/MarinePanel.tsx`** — 오른쪽 열 "부산항 해양 실측" 패널. `GET /v1/port/marine`(국립해양조사원 부산 조위관측소)을 5분마다 조회하고 출처를 함께 표시합니다. 시연 모드에서는 조회하지 않습니다. 연동 규칙은 [`docs/docs/operations/port-open-data.md`](../docs/docs/operations/port-open-data.md)가 기준입니다.
 - **`components/Shell.tsx`** — 화면 틀(상단바·사이드바·743px 이하 서랍), 선석 토글, 선박 목록, 테마 버튼.
 - **`features/Statistics.tsx` · `features/Report.tsx`** — 주의·위험 이벤트 최신 200건(`GET /v1/events?riskLevel=ABNORMAL&limit=200`)을 화면에서 집계. 기간 안 이벤트가 200건을 초과하면 누락 시작 시각을 안내합니다.

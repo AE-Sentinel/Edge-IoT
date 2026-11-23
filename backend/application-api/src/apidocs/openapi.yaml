@@ -350,6 +350,35 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SummaryResponse" }
 
+  /v1/assistant/messages:
+    post:
+      tags: [Dashboard]
+      summary: AI 대응 가이드 질문 접수 (답변은 WebSocket assistant.* 프레임)
+      description: >
+        Cognito 사용자(sub)당 동시 답변 1건, 대화당 질문 20개까지 받습니다. 접수 후
+        Assistant Lambda가 Claude Opus 5.5로 답변을 생성해 connectionId로 스트리밍합니다.
+        connectionId는 WebSocket에 {"action":"whoami"}를 보내 받은 값입니다.
+      operationId: askAssistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conversationId, requestId, connectionId, message]
+              properties:
+                conversationId: { type: string, pattern: "^[A-Za-z0-9-]{8,64}$" }
+                requestId: { type: string, pattern: "^[A-Za-z0-9-]{8,64}$" }
+                connectionId: { type: string }
+                message: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        "201":
+          description: 접수됨 ({requestId, conversationId, status:"accepted"})
+        "401": { description: 로그인 필요 (UNAUTHORIZED) }
+        "403": { description: 다른 사용자의 대화 (ASSISTANT_FORBIDDEN) }
+        "409": { description: 이전 답변 생성 중 (ASSISTANT_BUSY) }
+        "429": { description: 대화당 질문 수 초과 (ASSISTANT_TURN_LIMIT) }
+
   /v1/port/marine:
     get:
       tags: [Dashboard]
