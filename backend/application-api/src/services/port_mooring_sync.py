@@ -76,16 +76,23 @@ def _departures(events: list[dict]) -> dict[str, datetime]:
     return out
 
 
-def _moor(repo, port: dict, existing: Optional[VesselRecord], lines_by_id: dict[str, LineStatus], now: str) -> VesselRecord:
+def _moor(repo, port: dict, existing: Optional[VesselRecord], lines_by_id: dict[str, LineStatus], now: str,
+          keep: bool = False) -> VesselRecord:
+    """Give a vessel the standard sensorless set. ``keep`` (an adopted operator vessel) keeps the
+    operator's name, berth, type and LOA; Port-MIS fills only what is missing."""
     cs = port["callSign"]
-    berth = port.get("berth") or (port.get("terminal") or {}).get("name") or ""
-    loa = port.get("loaEstimateM")
+    pm_berth = port.get("berth") or (port.get("terminal") or {}).get("name") or ""
     vessel = existing or VesselRecord(vesselId=vessel_id(cs), name=port.get("name") or cs, siteId=SITE_ID,
-                                      berthId=berth, createdAt=now, updatedAt=now)
-    vessel.name = port.get("name") or vessel.name
-    vessel.berthId = berth
-    vessel.vesselType = port.get("type") or vessel.vesselType
-    vessel.lengthOverallM = loa if loa is not None else vessel.lengthOverallM
+                                      berthId=pm_berth, createdAt=now, updatedAt=now)
+    if not (keep and vessel.name):
+        vessel.name = port.get("name") or vessel.name
+    if not (keep and vessel.berthId):
+        vessel.berthId = pm_berth
+    if not (keep and vessel.vesselType):
+        vessel.vesselType = port.get("type") or vessel.vesselType
+    if not (keep and vessel.lengthOverallM) and port.get("loaEstimateM") is not None:
+        vessel.lengthOverallM = port["loaEstimateM"]
+    berth, loa = vessel.berthId, vessel.lengthOverallM
     vessel.status = "BERTHED"
     vessel.callSign = cs
     vessel.nationality = port.get("nationality")
@@ -152,7 +159,8 @@ def sync(repo, data: dict) -> dict:
     lines = repo.list_lines()
     lines_by_id = {l.lineId: l for l in lines}
     active = {v.callSign: v for v in vessels if v.callSign and v.status != "DEPARTED"}
-    out: dict[str, list[str]] = {"moored": [], "departed": [], "notified": [], "cleared": [], "swept": []}
+    out: dict[str, list[str]] = {"moored": [], "adopted": [], "departed": [], "notified": [], "cleared": [], "swept": []}
+    holding = {l.vesselId for l in lines if l.vesselId}
 
     # an operator departure (POST /departure) releases the lines; drop the leftover sensorless set
     for v in vessels:
@@ -167,10 +175,15 @@ def sync(repo, data: dict) -> dict:
         if v is None:
             prior = next((x for x in vessels if x.vesselId == vessel_id(cs)), None)
             out["moored"].append(_moor(repo, port, prior, lines_by_id, now).vesselId)
-        elif v.portMisDepartedAt:  # back in the in-port list: withdraw the notice
+            continue
+        if v.portMisDepartedAt:  # back in the in-port list: withdraw the notice
             v.portMisDepartedAt, v.updatedAt = None, now
             repo.put_vessel(v)
             out["cleared"].append(v.vesselId)
+        # a berthed ship in port holds lines in reality: one with none (operator-registered or
+        # lines released) gets the standard set and joins the sync (2026-11-24 user request)
+        if v.status == "BERTHED" and v.vesselId not in holding:
+            out["adopted"].append(_moor(repo, port, v, lines_by_id, now, keep=True).vesselId)
 
     for cs, v in active.items():
         left = departures.get(cs)

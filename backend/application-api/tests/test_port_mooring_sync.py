@@ -58,6 +58,24 @@ class PortMooringSyncTest(unittest.TestCase):
         self.assertEqual(out["moored"], [])
         self.assertIsNone(self.repo.get_vessel("pm-3FAB1"))
 
+    def test_in_port_vessel_without_lines_is_adopted_keeping_operator_fields(self) -> None:
+        mine = cmd.create_vessel(self.repo, {"name": "MY NAME", "callSign": "3FAB1", "berthId": "감만부두 2선석",
+                                             "lengthOverallM": 95})
+        out = sync.sync(self.repo, {"inPort": [_port("3FAB1", loa=178.0)], "events": []})
+        self.assertEqual((out["moored"], out["adopted"]), ([], [mine["vesselId"]]))
+        v = self.repo.get_vessel(mine["vesselId"])
+        self.assertEqual((v.name, v.berthId, v.lengthOverallM, v.source), ("MY NAME", "감만부두 2선석", 95, "PORT_MIS"))
+        lines = [l for l in self.repo.list_lines() if l.vesselId == mine["vesselId"]]
+        self.assertEqual(len(lines), 6)  # set sized by the operator's LOA (95 m), not the estimate
+        self.assertEqual(sync.sync(self.repo, {"inPort": [_port("3FAB1")], "events": []})["adopted"], [])
+
+    def test_vessel_holding_a_line_is_not_adopted(self) -> None:
+        mine = cmd.create_vessel(self.repo, {"name": "MINE", "callSign": "3FAB1"})
+        bollard = cmd.create_bollard(self.repo, {"siteId": "busan", "berthId": "B"})
+        cmd.create_line(self.repo, {"siteId": "busan", "berthId": "B", "bollardId": bollard["bollardId"],
+                                    "vesselId": mine["vesselId"]})
+        self.assertEqual(sync.sync(self.repo, {"inPort": [_port("3FAB1")], "events": []})["adopted"], [])
+
     def test_departure_report_departs_and_removes_the_set(self) -> None:
         sync.sync(self.repo, {"inPort": [_port("3FAB1")], "events": []})
         out = sync.sync(self.repo, {"inPort": [], "events": [_dep("3FAB1")]})
