@@ -2,7 +2,7 @@ import { NavLink } from "react-router-dom";
 import type { PortCalls, PortCallVessel } from "../lib/types";
 import { BERTH_LABEL } from "../lib/northPort";
 import { Panel } from "./Panel";
-import { Skeleton } from "./Skeleton";
+import { Skeleton, slowNote, useElapsed } from "./Skeleton";
 import { CountUp } from "./CountUp";
 
 const ATTENTION_SHOWN = 3;
@@ -32,6 +32,7 @@ export function PortCallsPanel({
   const departures = data?.recent.filter((e) => e.event === "DEPARTURE").length ?? 0;
   const warnWind = data?.wind?.pilotage.status === "APPROACHING" || data?.wind?.pilotage.status === "EXCEEDED";
   const list = data?.inPort ?? [];
+  const waited = useElapsed(!demo && !data && !error);
   const flagged = list.flatMap((v) => {
     const why = attention(v, warnWind);
     return why ? [{ v, why }] : [];
@@ -45,7 +46,7 @@ export function PortCallsPanel({
       empty={data?.inPort.length === 0 && "재항 중인 화물선이 없습니다."}
       actions={!demo && <NavLink to="/calls" className="pn-link">전체 보기</NavLink>}
       guide="port-calls"
-      skeleton={<Skeleton variant="summary" />}
+      skeleton={<Skeleton variant="summary" note={slowNote(waited, "Port-MIS 입출항 신고 14일치")} />}
     >
       {data && list.length > 0 && (
         <>

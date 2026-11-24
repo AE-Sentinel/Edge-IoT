@@ -456,6 +456,7 @@ Resources:
         - DynamoDBCrudPolicy: { TableName: !Ref LinesTable }
         - DynamoDBCrudPolicy: { TableName: !Ref VesselsTable }
         - DynamoDBCrudPolicy: { TableName: !Ref BollardsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref SettingsTable }  # Port-MIS snapshot read by REST
       Events:
         Every10Minutes:
           Type: Schedule

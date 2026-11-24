@@ -66,15 +66,21 @@ export function berthCheck(loa: number | null | undefined, beam: number | null |
   return { status: berthM >= required ? "PASS" : berthM >= required * 0.9 ? "MARGINAL" : "FAIL", requiredM: required, berthM };
 }
 
+// 마지막 응답: 대시보드에서 받은 값을 입출항 탭 등 다른 화면이 바로 표시하고 뒤에서 새로 고침
+const lastValue = new Map<() => Promise<unknown>, unknown>();
+
 function usePolling<T>(fetcher: () => Promise<T>, ms: number, demo: boolean, sample: T) {
-  const [data, setData] = useState<T | null>(demo ? sample : null);
+  const [data, setData] = useState<T | null>(demo ? sample : ((lastValue.get(fetcher) as T | undefined) ?? null));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (demo) return setData(sample);
     let alive = true;
     const load = () =>
       fetcher()
-        .then((d) => alive && (setData(d), setError(null)))
+        .then((d) => {
+          lastValue.set(fetcher, d);
+          if (alive) (setData(d), setError(null));
+        })
         .catch((e: Error) => alive && setError(e.message));
     load();
     const t = setInterval(load, ms);

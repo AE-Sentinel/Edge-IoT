@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { CountUp } from "../components/CountUp";
 import { Panel } from "../components/Panel";
-import { Skeleton } from "../components/Skeleton";
+import { Skeleton, slowNote, useElapsed } from "../components/Skeleton";
 import { PortCallModal, when } from "../components/PortCallModal";
 import { BERTH_LABEL, BERTH_TONE, usePortCalls } from "../lib/northPort";
 import { registeredVessel } from "../lib/realVesselMooring";
@@ -30,6 +30,7 @@ export function PortCallsPage() {
   const { data, error } = usePortCalls(false);
   const { vessels } = useOutletContext<LiveData>();
   const navigate = useNavigate();
+  const waited = useElapsed(!data && !error);
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("arrived");
   const [open, setOpen] = useState<PortCallVessel | null>(null);
@@ -90,7 +91,7 @@ export function PortCallsPage() {
         }
         at={data?.fetchedAt}
         loading={!data && !error}
-        skeleton={<Skeleton variant="table" cols={9} count={6} />}
+        skeleton={<Skeleton variant="table" cols={9} count={6} note={slowNote(waited, "해양수산부 Port-MIS 입출항 신고 14일치")} />}
         error={!data ? error : null}
         empty={!!data && rows.length === 0 && "조건에 맞는 선박이 없습니다."}
       >

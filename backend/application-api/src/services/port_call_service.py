@@ -16,12 +16,14 @@ from typing import Callable
 
 from clients import port_mis_client
 from common.errors import AppError
-from services import marine_service, north_port
+from services import marine_service, north_port, snapshot_store
 
 log = logging.getLogger(__name__)
 
 KST = timezone(timedelta(hours=9))
 CACHE_TTL_SEC = 600
+SNAPSHOT = "port-calls"
+SNAPSHOT_MAX_AGE_SEC = 1800  # the sync refreshes every 10 min; older means it is failing, fetch live
 WINDOW_DAYS = 14  # long-stay (72 h+) vessels need more than a week of arrivals; ~1,300 reports
 MAX_PAGES = 40  # 2,000 reports; Busan files roughly 100 a day incl. barges
 RECENT_HOURS = 24
@@ -151,11 +153,18 @@ def build(page: Page, now: datetime) -> dict:
     }
 
 
-def port_calls(page: Page | None = None, clock: Callable[[], float] = time.time) -> dict:
+def port_calls(page: Page | None = None, clock: Callable[[], float] = time.time, refresh: bool = False) -> dict:
+    """Memory cache → stored snapshot → live Port-MIS. ``refresh`` (the scheduled sync) always goes live."""
     t = clock()
-    if _cache["value"] and t - _cache["at"] < CACHE_TTL_SEC:
+    if not refresh and _cache["value"] and t - _cache["at"] < CACHE_TTL_SEC:
         return _cache["value"]
+    if not refresh and page is None:
+        snap = snapshot_store.load(SNAPSHOT, SNAPSHOT_MAX_AGE_SEC, clock)
+        if snap:
+            _cache.update(at=snap[1], value=snap[0])  # expire with the snapshot's age, then look again
+            return snap[0]
     now = datetime.fromtimestamp(t, KST)
+    live = page is None
     if page is None:
         code = os.environ.get("PORT_MIS_PRT_AG_CD", "020")
         sde = (now - timedelta(days=WINDOW_DAYS - 1)).strftime("%Y%m%d")
@@ -169,6 +178,8 @@ def port_calls(page: Page | None = None, clock: Callable[[], float] = time.time)
             return {**_cache["value"], "stale": True}
         raise AppError(PORT_CALLS_UNAVAILABLE, "부산항 입출항 신고 데이터를 가져오지 못했습니다.", 503) from exc
     _cache.update(at=t, value=value)
+    if live:
+        snapshot_store.save(SNAPSHOT, value, clock)
     return value
 
 

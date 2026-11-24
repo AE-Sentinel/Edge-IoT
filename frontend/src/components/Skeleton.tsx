@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 type Size = CSSProperties["width"];
 
@@ -7,6 +7,28 @@ type Size = CSSProperties["width"];
 export function Skel({ w = "100%", h = 14, r }: { w?: Size; h?: Size; r?: CSSProperties["borderRadius"] }) {
   return <i className="skel" aria-hidden style={{ width: w, height: h, borderRadius: r }} />;
 }
+
+/** 로딩이 시작된 뒤 지난 초. active가 false면 0. */
+export function useElapsed(active: boolean): number {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    setSec(0);
+    if (!active) return;
+    const t0 = Date.now();
+    const id = setInterval(() => setSec(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return sec;
+}
+
+/** 오래 걸리는 조회의 안내 문구: 2초가 지나야 표시(대부분은 저장본으로 바로 끝남).
+ *  경과 초는 매초 바뀌므로 스크린리더에서 숨김. */
+export const slowNote = (sec: number, what: string): ReactNode =>
+  sec >= 2 ? (
+    <>
+      {what} 조회 중 · 보통 10~15초<span aria-hidden> · {sec}초 경과</span>
+    </>
+  ) : null;
 
 const times = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 
@@ -17,15 +39,18 @@ export function Skeleton({
   count = 3,
   cols = 5,
   label = "불러오는 중",
+  note,
 }: {
   variant?: "rows" | "tiles" | "summary" | "table" | "cards";
   count?: number;
   cols?: number;
   label?: string;
+  /** 보이는 진행 안내(조회 대상·경과 시간). 있으면 스크린리더도 이 문구를 읽음. */
+  note?: ReactNode;
 }) {
   return (
     <div className={`skel-group skel-group--${variant}`} role="status" aria-busy>
-      <span className="sr-only">{label}</span>
+      {note ? <p className="skel-note">{note}</p> : <span className="sr-only">{label}</span>}
       {variant === "rows" &&
         times(count, (i) => (
           <div key={i} className="skel-row">

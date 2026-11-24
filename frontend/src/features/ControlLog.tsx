@@ -4,7 +4,7 @@ import { Download, Play } from "lucide-react";
 import { api } from "../lib/api";
 import type { PortLog, PortLogEntry, PortLogKind } from "../lib/types";
 import { Panel } from "../components/Panel";
-import { Skeleton } from "../components/Skeleton";
+import { Skeleton, slowNote, useElapsed } from "../components/Skeleton";
 
 const PERIODS = [
   { hours: 24, label: "24시간" },
@@ -44,6 +44,7 @@ export function ControlLog() {
   const [log, setLog] = useState<PortLog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState(() => ({ from: "", to: "" }));
+  const waited = useElapsed(!log && !error);
 
   useEffect(() => {
     const to = new Date();
@@ -105,7 +106,7 @@ export function ControlLog() {
         title={`기록 ${shown.length}건`}
         at={log?.generatedAt}
         loading={!log && !error}
-        skeleton={<Skeleton variant="table" count={8} />}
+        skeleton={<Skeleton variant="table" count={8} note={slowNote(waited, "Port-MIS 입출항 신고 14일치, 해양 실측, 위험 판정·경보 기록")} />}
         error={error}
         empty={!!log && shown.length === 0 && "기간 안에 기록이 없습니다."}
         actions={

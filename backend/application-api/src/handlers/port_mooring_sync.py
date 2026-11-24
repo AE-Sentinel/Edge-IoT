@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 
 def handler(event=None, context=None):
     try:
-        data = port_call_service.port_calls()
+        data = port_call_service.port_calls(refresh=True)  # also stores the snapshot REST reads
     except AppError as exc:  # Port-MIS down with no cached value: change nothing
         log.warning("port mooring sync skipped: %s", exc)
         return {"skipped": exc.code}

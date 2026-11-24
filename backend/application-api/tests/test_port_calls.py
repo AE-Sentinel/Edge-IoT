@@ -116,6 +116,50 @@ class CollectAndCacheTest(unittest.TestCase):
             pcs.port_calls(boom, lambda: NOW.timestamp())
         self.assertEqual(ctx.exception.status_code, 503)
 
+class SnapshotTest(unittest.TestCase):
+    """A cold container reads the stored snapshot instead of paging Port-MIS; the sync always goes live."""
+
+    def setUp(self) -> None:
+        from repositories import app_repository
+        pcs._cache.update(at=0.0, value=None)
+        self._repo = patch.object(app_repository, "_repository", app_repository.InMemoryAppRepository(seed=False))
+        self._repo.start()
+
+    def tearDown(self) -> None:
+        self._repo.stop()
+        pcs._cache.update(at=0.0, value=None)
+
+    def _pages(self, calls: list[int]):
+        def fetch(code, sde, ede, n, timeout=10.0):
+            calls.append(n)
+            return port_mis_client.parse(_xml(ITEMS if n == 1 else [], len(ITEMS)))
+        return fetch
+
+    def test_live_fetch_saves_and_cold_container_reads_snapshot(self) -> None:
+        from services import snapshot_store
+        calls: list[int] = []
+        t0 = NOW.timestamp()
+        with patch.object(port_mis_client, "fetch_page", self._pages(calls)), patch.object(port_mis_client, "PAGE_SIZE", 50):
+            first = pcs.port_calls(clock=lambda: t0, refresh=True)
+        self.assertEqual(calls, [1])
+        saved = snapshot_store.load(pcs.SNAPSHOT, 60, lambda: t0 + 1)
+        self.assertEqual(saved[0]["fetchedAt"], first["fetchedAt"])
+
+        pcs._cache.update(at=0.0, value=None)  # another (cold) container
+        with patch.object(port_mis_client, "fetch_page", side_effect=AssertionError("no live fetch")):
+            again = pcs.port_calls(clock=lambda: t0 + 300)
+        self.assertEqual(again["fetchedAt"], first["fetchedAt"])
+
+    def test_old_snapshot_falls_back_to_live(self) -> None:
+        from services import snapshot_store
+        t0 = NOW.timestamp()
+        snapshot_store.save(pcs.SNAPSHOT, {"fetchedAt": "old", "inPort": []}, lambda: t0)
+        calls: list[int] = []
+        with patch.object(port_mis_client, "fetch_page", self._pages(calls)), patch.object(port_mis_client, "PAGE_SIZE", 50):
+            fresh = pcs.port_calls(clock=lambda: t0 + pcs.SNAPSHOT_MAX_AGE_SEC + 1)
+        self.assertEqual(calls, [1])
+        self.assertNotEqual(fresh["fetchedAt"], "old")
+
 
 if __name__ == "__main__":
     unittest.main()
