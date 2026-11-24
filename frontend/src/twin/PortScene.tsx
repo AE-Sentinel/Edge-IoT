@@ -1,4 +1,4 @@
-import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Html, Line, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
@@ -18,10 +18,8 @@ import {
   daylightFactor,
   envTheme,
   hourOf,
-  mix,
   mixHex,
   mixRaw,
-  SEA_RAW,
   SKY_RAW,
 } from "./daylight";
 import {
@@ -48,6 +46,8 @@ import { BOLLARD_EYE, chainGeometry, isSensorLine, SensorStation, useRopeInflate
 import { ShipGlb } from "./models/ShipGlb";
 import { City } from "./models/City";
 import { SkylinePanorama } from "./models/SkylinePanorama";
+import { ContainerStacks } from "./models/ContainerStacks";
+import { SeaSurface } from "./models/SeaSurface";
 
 /* ────────────────────────── shared helpers ─────────────────────────────── */
 
@@ -55,17 +55,6 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /** Daylight factor shared by every environment component (0 = 밤, 1 = 낮). */
 export const DayCtx = createContext(0);
-
-/** Deterministic PRNG — layout decoration must not shuffle between renders. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 let glowTex: THREE.Texture | null = null;
 function getGlowTexture(): THREE.Texture {
@@ -184,78 +173,6 @@ function SkyDome() {
         fragmentShader={SKY_FRAG}
         depthWrite={false}
       />
-    </mesh>
-  );
-}
-
-const SEA_VERT = /* glsl */ `
-uniform float uTime;
-varying vec2 vUv;
-varying float vWave;
-varying float vDist;
-void main() {
-  vUv = uv;
-  vec3 p = position;
-  float w = 0.0;
-  w += sin(p.x * 0.020 + uTime * 0.9);
-  w += sin(p.y * 0.028 - uTime * 0.7) * 0.8;
-  w += sin((p.x + p.y) * 0.011 + uTime * 0.5) * 1.2;
-  w += sin((p.x * 0.5 - p.y) * 0.03 + uTime * 1.3) * 0.4;
-  vWave = w * 0.5;
-  p.z += vWave * 0.9;
-  vDist = length(p.xy);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-}`;
-
-const SEA_FRAG = /* glsl */ `
-uniform float uTime;
-uniform vec3 uDeep;
-uniform vec3 uCrest;
-uniform vec3 uFade;
-uniform float uGlint;
-varying vec2 vUv;
-varying float vWave;
-varying float vDist;
-void main() {
-  vec3 col = mix(uDeep, uCrest, smoothstep(-1.6, 1.8, vWave));
-  // faint survey grid — the "digital twin" read
-  vec2 g = abs(fract(vUv * 90.0) - 0.5);
-  float grid = smoothstep(0.482, 0.5, max(g.x, g.y));
-  col += vec3(0.05, 0.14, 0.18) * grid * 0.1;
-  // sparse light sparkle on crests (달빛/햇빛 글리터)
-  float sp = step(0.9975, fract(sin(dot(floor(vUv * 1400.0), vec2(12.9898, 78.233))) * 43758.5453));
-  col += sp * uGlint * smoothstep(0.3, 1.4, vWave) * (0.6 + 0.4 * sin(uTime * 2.0 + vUv.x * 40.0));
-  // fade to the scene fog colour at the horizon
-  col = mix(col, uFade, smoothstep(1100.0, 3000.0, vDist));
-  gl_FragColor = vec4(col, 1.0);
-}`;
-
-function Sea() {
-  const day = useContext(DayCtx);
-  const mat = useRef<THREE.ShaderMaterial>(null);
-  const uniforms = useMemo(
-    () => ({
-      uTime: { value: 0 },
-      uDeep: { value: mixRaw(SEA_RAW.deep.n, SEA_RAW.deep.d, 0) },
-      uCrest: { value: mixRaw(SEA_RAW.crest.n, SEA_RAW.crest.d, 0) },
-      uFade: { value: mixRaw(SEA_RAW.fade.n, SEA_RAW.fade.d, 0) },
-      uGlint: { value: 0.16 },
-    }),
-    [],
-  );
-  useEffect(() => {
-    uniforms.uDeep.value.copy(mixRaw(SEA_RAW.deep.n, SEA_RAW.deep.d, day));
-    uniforms.uCrest.value.copy(mixRaw(SEA_RAW.crest.n, SEA_RAW.crest.d, day));
-    uniforms.uFade.value.copy(mixRaw(SEA_RAW.fade.n, SEA_RAW.fade.d, day));
-    uniforms.uGlint.value = mix(0.16, 0.38, day);
-  }, [day, uniforms]);
-  useFrame((state) => {
-    if (mat.current) mat.current.uniforms.uTime.value = state.clock.elapsedTime;
-  });
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 1600]}>
-      <planeGeometry args={[8000, 5600, 150, 110]} />
-      <shaderMaterial ref={mat} uniforms={uniforms} vertexShader={SEA_VERT} fragmentShader={SEA_FRAG} />
     </mesh>
   );
 }
@@ -387,51 +304,6 @@ function Crane({ x }: { x: number }) {
   );
 }
 
-function ContainerYard({ xMin, xMax }: { xMin: number; xMax: number }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const palette = useMemo(
-    () => ["#3f5872", "#4f6172", "#3d6b6b", "#565d75", "#44586a", "#607086"],
-    [],
-  );
-  const stacks = useMemo(() => {
-    const r = rng(1897);
-    const out: { x: number; z: number; tiers: number; color: string }[] = [];
-    for (const z of [-56, -72, -88, -104]) {
-      for (let x = xMin + 50; x <= xMax - 50; x += 15) {
-        if (r() < 0.32) continue;
-        out.push({ x, z, tiers: 1 + Math.floor(r() * 4), color: palette[Math.floor(r() * palette.length)] });
-      }
-    }
-    return out;
-  }, [xMin, xMax, palette]);
-
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const m = new THREE.Matrix4();
-    const col = new THREE.Color();
-    stacks.forEach((s, i) => {
-      const h = s.tiers * 2.9;
-      m.compose(
-        new THREE.Vector3(s.x, QUAY_TOP + h / 2, s.z),
-        new THREE.Quaternion(),
-        new THREE.Vector3(12, h, 2.6),
-      );
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, col.set(s.color));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [stacks]);
-
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, stacks.length]}>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="#ffffff" roughness={0.9} />
-    </instancedMesh>
-  );
-}
-
 function Quay({ layout }: { layout: TwinLayout }) {
   const day = useContext(DayCtx);
   const night = 1 - day;
@@ -466,7 +338,7 @@ function Quay({ layout }: { layout: TwinLayout }) {
       {cranes.map((x) => (
         <Crane key={x} x={x} />
       ))}
-      <ContainerYard xMin={quayXMin} xMax={quayXMax} />
+      <ContainerStacks xMin={quayXMin} xMax={quayXMax} />
       {mastXs.map((x) => (
         <group key={x} position={[x, QUAY_TOP, -130]}>
           <mesh position={[0, 15, 0]}>
@@ -1123,7 +995,7 @@ export function PortScene({
       )}
       <Moon />
       <Sun />
-      <Sea />
+      <SeaSurface day={day} layout={layout} />
       <Land />
       <HarborBridge />
       <Quay layout={layout} />

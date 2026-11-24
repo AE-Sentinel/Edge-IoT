@@ -123,7 +123,8 @@ src/
                   #   people(작업자 시뮬레이션), Workers, SceneFx(그림자·AO)
   twin/models/    # 실사화 형상: QuayFixtures, MooringRig, QuaySurface,
                   #   StsCrane, Backdrop, ShipGlb(선박 GLB), ShipMarkings(선명·흘수 표시),
-                  #   hullShape(선체 단면), City, SkylinePanorama
+                  #   hullShape(선체 단면), City, SkylinePanorama,
+                  #   ContainerStacks(야드 컨테이너), SeaSurface(바다 셰이더)
   twin/overlays/  # ControlOverlay(실데이터 선박·횡풍·선석 띠), ReplayBar(관제일지 재생),
                   #   RealVesselCard(실데이터 선박 접안 등록·볼라드 선택)
   lib/            # api, types, config, amplify, useWebSocket, acoustic,
@@ -142,7 +143,8 @@ public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB·굽기 �
   (`MooringRig`), PBR 안벽 표면(`QuaySurface`), STS 크레인(`StsCrane`), 사장교·산지(`Backdrop`),
   선종별 Blender 생성 선박 GLB와 AO·웨더링 굽기 아틀라스(`ShipGlb`, 생성 스크립트 `scripts/blender/ships.py`),
   선명·IMO·흘수 눈금·만재흘수선 디칼(`ShipMarkings`), 회전 레이더와 야간 항해등,
-  CC0 파사드 도시 블록과 밤 창문(`City`), CC BY-SA 사진 원경 띠(`SkylinePanorama`).
+  CC0 파사드 도시 블록과 밤 창문(`City`), CC BY-SA 사진 원경 띠(`SkylinePanorama`),
+  ISO 20·40피트 야드 컨테이너(`ContainerStacks`), 노멀 2층·프레넬 반사·거품 바다 셰이더(`SeaSurface`).
   치수, 에셋 출처, 교체 절차는 [`docs/docs/architecture/twin-photoreal-assets.md`](../docs/docs/architecture/twin-photoreal-assets.md)가 기준입니다.
 - **`twin/people.ts`** — 안벽 작업자 배회·위험 반경 대피 시뮬레이션(three/react 의존 없음).
 - **`twin/Workers.tsx`** — 작업자 클레이 인형 InstancedMesh 표시와 집결지 마커.
