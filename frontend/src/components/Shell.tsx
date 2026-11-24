@@ -236,6 +236,56 @@ export function SideNav({
   const loose = lines.filter((l) => !l.vesselId).length;
   const overview = location.pathname === home && !selected;
   const bollardLabel = useMemo(() => new Map(bollards.map((b) => [b.bollardId, b.label || b.bollardId])), [bollards]);
+  // 트윈에서 고른 선박이 스크롤 목록 밖에 있으면 보이는 위치로 이동
+  useEffect(() => {
+    if (selected) document.querySelector(".vessels .vs-item.on")?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+  // 센서로 관제하는 선박을 먼저, Port-MIS 자동 계류 선박(센서 없음)은 아래 묶음으로
+  const fleet = list.filter((v) => v.source !== "PORT_MIS");
+  const auto = list.filter((v) => v.source === "PORT_MIS");
+  const item = (v: Vessel) => {
+    const vl = byVessel.get(v.vesselId) ?? [];
+    const st = vesselRisk(vl);
+    const on = v.vesselId === selected;
+    return (
+      <li key={v.vesselId} className={on ? "vs-item on" : "vs-item"}>
+        <button className={on ? "vs on" : "vs"} aria-pressed={on} onClick={() => onSelect(v.vesselId)}>
+          <span className="vs-name">{v.name}</span>
+          <span className="vs-berth">
+            {v.berthId || "–"} · {STATUS_LABEL[v.status]}
+          </span>
+          <RiskStatus risk={st.risk} active={st.active} />
+          <span className="vs-n">계류삭 {vl.length}</span>
+          {v.portMisDepartedAt && <span className="vs-flag">Port-MIS 출항 신고 · 출항 처리 필요</span>}
+        </button>
+        {on && (
+          <div className="vs-lines" role="group" aria-label={`${v.name} 계류삭`}>
+            <p className="vs-lines-head">
+              <Cable size={16} aria-hidden />이 선박의 계류삭 {vl.length}개
+            </p>
+            {vl.length === 0 && <p className="side-empty">연결된 계류삭이 없습니다.</p>}
+            {vl
+              .slice()
+              .sort(sortLines)
+              .map((l) => (
+                <LineRow
+                  key={l.lineId}
+                  line={l}
+                  reading={liveReadings[l.lineId]}
+                  bollardId={l.bollardId ? bollardLabel.get(l.bollardId) ?? l.bollardId : undefined}
+                  onClick={() => onSelectLine?.(v.vesselId, l.lineId)}
+                />
+              ))}
+            {onOpenVessel && (
+              <button className="vs-detail" onClick={() => onOpenVessel(v.vesselId)}>
+                선박 상세 보기
+              </button>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
   return (
     <>
       <NavLink className={overview ? "side-link on" : "side-link"} to={home} end aria-current={overview ? "page" : undefined}>
@@ -243,53 +293,16 @@ export function SideNav({
         전체 현황
       </NavLink>
       <nav className="vessels" aria-label="선박 선택" data-guide="control-list">
-        <h2>{loading ? "선박" : `선박 ${list.length}척`}</h2>
+        <h2>{loading ? "선박" : `선박 ${fleet.length}척`}</h2>
         {loading && <Skeleton variant="cards" label="선박 목록 불러오는 중" />}
         {!loading && list.length === 0 && <p className="side-empty">등록된 선박이 없습니다. 선박 관리에서 등록하십시오.</p>}
-        <ol>
-          {list.map((v) => {
-            const vl = byVessel.get(v.vesselId) ?? [];
-            const st = vesselRisk(vl);
-            const on = v.vesselId === selected;
-            return (
-              <li key={v.vesselId} className={on ? "vs-item on" : "vs-item"}>
-                <button className={on ? "vs on" : "vs"} aria-pressed={on} onClick={() => onSelect(v.vesselId)}>
-                  <span className="vs-name">{v.name}</span>
-                  <span className="vs-berth">
-                    {v.berthId || "–"} · {STATUS_LABEL[v.status]}
-                  </span>
-                  <RiskStatus risk={st.risk} active={st.active} />
-                  <span className="vs-n">계류삭 {vl.length}</span>
-                </button>
-                {on && (
-                  <div className="vs-lines" role="group" aria-label={`${v.name} 계류삭`}>
-                    <p className="vs-lines-head">
-                      <Cable size={16} aria-hidden />이 선박의 계류삭 {vl.length}개
-                    </p>
-                    {vl.length === 0 && <p className="side-empty">연결된 계류삭이 없습니다.</p>}
-                    {vl
-                      .slice()
-                      .sort(sortLines)
-                      .map((l) => (
-                        <LineRow
-                          key={l.lineId}
-                          line={l}
-                          reading={liveReadings[l.lineId]}
-                          bollardId={l.bollardId ? bollardLabel.get(l.bollardId) ?? l.bollardId : undefined}
-                          onClick={() => onSelectLine?.(v.vesselId, l.lineId)}
-                        />
-                      ))}
-                    {onOpenVessel && (
-                      <button className="vs-detail" onClick={() => onOpenVessel(v.vesselId)}>
-                        선박 상세 보기
-                      </button>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <ol>{fleet.map(item)}</ol>
+        {auto.length > 0 && (
+          <>
+            <h2 className="vessels-sub">Port-MIS 재항 {auto.length}척 · 센서 없음</h2>
+            <ol>{auto.map(item)}</ol>
+          </>
+        )}
         {(loose > 0 || departed.length > 0) && (
           <p className="side-note">
             {loose > 0 && `미계선 계류삭 ${loose}개`}

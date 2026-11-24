@@ -366,7 +366,7 @@ button, input, select, textarea { font-family: inherit; }
 /* 본문과 사이드바 */
 .body { display: grid; grid-template-columns: 260px minmax(0, 1fr); }
 .side {
-  position: sticky; top: 64px; height: calc(100vh - 64px); overflow-y: auto;
+  position: sticky; top: 64px; height: calc(100vh - 64px); overflow: hidden;
   display: flex; flex-direction: column; gap: 16px; padding: 16px 12px;
   border-right: 1px solid var(--hairline); background: var(--canvas);
 }
@@ -378,11 +378,19 @@ button, input, select, textarea { font-family: inherit; }
 .side-link.on { background: var(--surface-soft); color: var(--primary); }
 .side h2 { margin: 0 0 8px 12px; font-size: 15px; font-weight: 600; color: var(--muted); }
 .side-empty, .side-note { margin: 8px 12px 0; font-size: 14px; color: var(--muted); }
+.side-link, .side-foot { flex: none; }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); }
 .content { min-width: 0; padding: 0 32px 48px; }
 .scrim { display: none; }
 
-/* 선박 목록(사이드바) */
+/* 선박 목록(사이드바): "전체 현황"과 관리 메뉴는 고정, 목록만 스크롤 */
+.vessels { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.vessels h2 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 0 12px 8px; background: var(--canvas); }
+.vessels h2.vessels-sub { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+.vd-notice { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--caution); border-radius: var(--r-md); font-size: 15px; line-height: 1.55; }
+.vd-notice p { margin: 0; }
+.vessels .vs-item { scroll-margin-top: 40px; } /* 고정 제목 아래로 스크롤 */
+.vs-flag { grid-column: 1 / -1; font-size: 14px; font-weight: 600; color: var(--caution); }
 .vessels ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .vs {
   width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto;
@@ -628,6 +636,8 @@ button, input, select, textarea { font-family: inherit; }
 .twin-tag-dot--NORMAL { background: var(--normal); }
 .twin-tag-dot--CAUTION { background: var(--caution); }
 .twin-tag-dot--DANGER { background: var(--danger); }
+.twin-tag-dot--OFF { background: var(--offline); }
+.twin-sec { padding: 4px 12px; border-radius: var(--r-sm); background: var(--tw-glass); border: 1px solid var(--tw-hair); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: var(--tw-ink); font-family: var(--font); font-size: 16px; font-weight: 700; white-space: nowrap; }
 
 @media (max-width: 1100px) {
   .twin-hint, .twin-legend-sep { display: none; }

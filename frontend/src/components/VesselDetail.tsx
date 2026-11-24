@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { BERTH_LABEL, BERTH_TONE } from "../lib/northPort";
 import type { BerthCheck, LineStatus, RiskLevel, Vessel, VesselStatus } from "../lib/types";
 import { effectiveRisk, isLineMonitoringActive } from "../twin/palette";
@@ -22,6 +23,7 @@ export function VesselDetail({
   onClose,
   onOpenLine,
   berth,
+  onDepart,
 }: {
   vessel: Vessel;
   lines: LineStatus[];
@@ -29,8 +31,23 @@ export function VesselDetail({
   onOpenLine: (line: LineStatus) => void;
   /** 선석 길이 적합성(LOA + 1.5B). 선석 제원이 없으면 UNKNOWN. */
   berth?: BerthCheck;
+  /** 출항 처리(계류삭 해제 + DEPARTED). Port-MIS 출항 신고가 확인된 선박에만 표시. */
+  onDepart?: () => Promise<void>;
 }) {
   const vlines = lines.filter((l) => l.vesselId === vessel.vesselId);
+  const [departing, setDeparting] = useState(false);
+  const [departError, setDepartError] = useState<string | null>(null);
+  const depart = async () => {
+    setDeparting(true);
+    setDepartError(null);
+    try {
+      await onDepart?.();
+    } catch (e) {
+      setDepartError(e instanceof Error ? e.message : "출항 처리에 실패했습니다.");
+    } finally {
+      setDeparting(false);
+    }
+  };
 
   return (
     <>
@@ -46,6 +63,20 @@ export function VesselDetail({
           </button>
         </div>
         <div className="slideover-body">
+          {vessel.portMisDepartedAt && (
+            <div className="vd-notice" role="status">
+              <p>
+                Port-MIS 출항 신고가 확인되었습니다({new Date(vessel.portMisDepartedAt).toLocaleString("ko-KR")}). 센서 계류삭을
+                회수한 뒤 출항 처리하십시오. 출항 처리하면 계류삭이 선박에서 해제됩니다.
+              </p>
+              {onDepart && (
+                <button className="btn btn-accent" onClick={depart} disabled={departing}>
+                  {departing ? "처리 중" : "출항 처리"}
+                </button>
+              )}
+              {departError && <p className="err">{departError}</p>}
+            </div>
+          )}
           <div>
             <div className="section-label">선박 정보</div>
             <div className="kv">

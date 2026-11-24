@@ -51,6 +51,7 @@ export interface Bollard {
   positionM: number;
   label?: string | null;
   twinSlot?: number | null; // bound digital-twin post number (1-based)
+  source?: string | null; // "PORT_MIS": created by the Port-MIS mooring sync
   createdAt: string;
   updatedAt: string;
 }
@@ -98,6 +99,10 @@ export interface Vessel {
   nationality?: string | null;
   grossTonnage?: number | null;
   portCallArrivedAt?: string | null;
+  /** "PORT_MIS": Port-MIS 재항 선박 자동 계류(센서 없는 계류삭 세트). */
+  source?: string | null;
+  /** Port-MIS 출항 신고가 확인됐지만 관제사의 출항 처리가 필요한 경우 그 출항 시각. */
+  portMisDepartedAt?: string | null;
 }
 
 export interface ClassProbabilities { NORMAL: number; CAUTION: number; DANGER: number; }

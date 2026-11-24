@@ -39,6 +39,7 @@ IoT Rule ─▶ ingest(handler) ─▶ validate(ae-feature-event.v2)
 | `handlers.ingest.handler` | IoT Rule (동일 계정) | 이벤트 검증·중복 제거 → 윈도 추론 오케스트레이션 |
 | `handlers.rest_api.handler` | API Gateway (REST proxy) | 아래 `/v1` 라우트 전체 + 문서 |
 | `handlers.websocket.handler` | API Gateway WebSocket | `$connect`/`$disconnect` 연결 관리 |
+| `handlers.port_mooring_sync.handler` | EventBridge Schedule (10분) | Port-MIS 재항 화물선 자동 계류·출항 반영(`services/port_mooring_sync.py`) |
 
 ---
 

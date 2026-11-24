@@ -1,4 +1,5 @@
 import { Skel } from "../components/Skeleton";
+import { lineName } from "../lib/realVesselMooring";
 import { useMemo } from "react";
 import { NavLink } from "react-router-dom";
 import { Siren } from "lucide-react";
@@ -108,7 +109,7 @@ export function LineRow({
       title={`${line.lineId} · ${sensorLabel} · ${score == null ? `마지막 판정 ${RISK_LABEL[line.riskLevel]} ${line.riskScore.toFixed(2)}` : `위험점수 ${score.toFixed(2)}`}`}
     >
       <span className="ln-main">
-        <b>{line.lineId}</b>
+        <b>{lineName(line.lineId, true)}</b>
         <span className="ln-bollard">{bollardId ?? "–"}</span>
       </span>
       <RiskStatus

@@ -153,6 +153,7 @@ public/  twin/(하늘·콘크리트·도시 에셋, ships/ 선박 GLB·굽기 �
 - **`components/AssistantChat.tsx`** — "AI 대응 가이드" 패널의 메신저형 대화. 질문은 `POST /v1/assistant/messages`로 보내고, 사고 과정·조회 단계·답변은 WebSocket `assistant.*` 프레임(`lib/assistantBus.ts`가 전달)으로 스트리밍 표시합니다. 시연 모드에서는 예시 대화 1건과 안내를 표시합니다.
 - **`components/CountUp.tsx`** — 숫자 변동 460ms 애니메이션(`useCountUp`, `CountUp`). KPI 띠, 해양 실측, 북항 재항 선박 수, 통계 개요에 사용합니다. 기준 문서는 [`docs/docs/operations/ai-assistant.md`](../docs/docs/operations/ai-assistant.md)입니다.
 - **`components/MarinePanel.tsx`** — 트윈 아래 "부산항 해양 실측" 패널.
+- **`twin/overlays/TerminalLabels.tsx`** — 트윈 부두 구간 이름(신선대부두 등). 구간 계산은 `twin/layout.ts`(`TERMINAL_SECTIONS`)이며, 기준은 [`docs/docs/operations/north-port-control.md`](../docs/docs/operations/north-port-control.md) 7-3·7-4절입니다.
 - **`components/Skeleton.tsx`** — 로딩 스켈레톤(`Skel` 블록, `Skeleton` 묶음: rows·tiles·summary·table·cards). `Panel`의 `skeleton` 속성으로 패널별 모양을 지정합니다. 기준은 [`docs/docs/architecture/design.md`](../docs/docs/architecture/design.md) 7-3절입니다. `GET /v1/port/marine`(국립해양조사원 부산 조위관측소)과 도선 풍속 기준(15 m/s) 상태를 표시합니다. 데이터는 `lib/northPort.ts`의 `useMarine`이 5분마다 조회하고, 시연 모드에서는 "예시" 데이터만 사용합니다. 연동 규칙은 [`docs/docs/operations/port-open-data.md`](../docs/docs/operations/port-open-data.md)가 기준입니다.
 - **`components/PortCallsPanel.tsx`** — "북항 재항 선박" 요약 카드. 화물선·점검 필요 척수와 점검 필요 선박 최대 3척만 표시합니다.
 - **`features/PortCallsPage.tsx`** · **`components/PortCallModal.tsx`** — "입출항" 탭(`/calls`, 필터·정렬·최근 24시간 입출항)과 실데이터 선박 상세 모달. 모달의 "접안 등록 · 계류삭 연결"은 `/?register=<호출부호>`로 등록 카드를 엽니다.

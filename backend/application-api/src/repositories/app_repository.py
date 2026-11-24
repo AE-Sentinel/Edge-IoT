@@ -944,6 +944,7 @@ def _bollard_from_dict(d: dict) -> BollardRecord:
         updatedAt=d.get("updatedAt", ""),
         label=d.get("label"),
         twinSlot=(int(d["twinSlot"]) if d.get("twinSlot") is not None else None),
+        source=d.get("source"),
     )
 
 
@@ -965,6 +966,8 @@ def _vessel_from_dict(d: dict) -> VesselRecord:
         nationality=d.get("nationality"),
         grossTonnage=d.get("grossTonnage"),
         portCallArrivedAt=d.get("portCallArrivedAt"),
+        source=d.get("source"),
+        portMisDepartedAt=d.get("portMisDepartedAt"),
     )
 
 

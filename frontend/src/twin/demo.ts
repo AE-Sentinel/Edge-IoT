@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Bollard, LineStatus, LiveData, MooringOps, RiskLevel, Vessel } from "../lib/types";
 import { MAX_LINES_PER_BOLLARD } from "../lib/realVesselMooring";
+import { SAMPLE_PORT_CALLS } from "../lib/northPort";
 
 /* Self-contained live simulation for the digital twin: no backend, no auth.
  * Drives the public /demo route and doubles as a presentation mode. Risk
@@ -92,6 +93,32 @@ function makeLine(s: Seed): LineStatus {
   };
 }
 
+/* Port-MIS 자동 계류 시연: 운영의 backend port_mooring_sync와 같은 규칙. 예시 재항 선박마다 LOA별
+ * 계류삭 6~12개(센서 없음, 관제 대기)를 볼라드당 2개씩, 1.1 x LOA 간격의 자기 볼라드에 연결함. */
+const lineCount = (loa: number) => (loa < 120 ? 6 : loa < 200 ? 8 : loa < 280 ? 10 : 12);
+const pad = (n: number) => String(n).padStart(2, "0");
+const AUTO = SAMPLE_PORT_CALLS.inPort.map((p) => {
+  const key = p.callSign.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  const loa = p.loaEstimateM ?? 150;
+  const vessel: Vessel = {
+    vesselId: `pm-${key}`, name: p.name, siteId: "busan", berthId: p.berth, vesselType: p.type, lengthOverallM: p.loaEstimateM,
+    status: "BERTHED", callSign: p.callSign, nationality: p.nationality, grossTonnage: p.grossTonnage,
+    portCallArrivedAt: p.arrivedAt, source: "PORT_MIS", createdAt: now(), updatedAt: now(),
+  };
+  const n = lineCount(loa);
+  const posts = Math.ceil(n / MAX_LINES_PER_BOLLARD);
+  const bollards: Bollard[] = Array.from({ length: posts }, (_, i) => ({
+    bollardId: `pmb-${key}-${pad(i + 1)}`, siteId: "busan", berthId: p.berth, positionM: (i * 1.1 * loa) / Math.max(1, posts - 1),
+    label: `${key}-${pad(i + 1)}`, twinSlot: null, source: "PORT_MIS", createdAt: now(), updatedAt: now(),
+  }));
+  const lines: LineStatus[] = Array.from({ length: n }, (_, j) => ({
+    ...makeLine({ lineId: `pml-${key}-${pad(j + 1)}`, vesselId: vessel.vesselId, bollardId: bollards[Math.floor(j / MAX_LINES_PER_BOLLARD)].bollardId, score: 0 }),
+    berthId: p.berth, deviceOnline: false, sensorMode: "PENDING", sensorBoundAt: null,
+  }));
+  return { vessel, bollards, lines };
+});
+const ALL_BOLLARDS = [...BOLLARDS, ...AUTO.flatMap((a) => a.bollards)];
+
 /** Scripted 100 s incident cycle for L-103: calm → rising → DANGER → recover. */
 function scriptedScore(tSec: number): number {
   const t = tSec % 100;
@@ -102,8 +129,8 @@ function scriptedScore(tSec: number): number {
 }
 
 export function useDemoLive(): LiveData {
-  const [lines, setLines] = useState<LineStatus[]>(() => SEEDS.map(makeLine));
-  const [vessels, setVessels] = useState<Vessel[]>(VESSELS);
+  const [lines, setLines] = useState<LineStatus[]>(() => [...SEEDS.map(makeLine), ...AUTO.flatMap((a) => a.lines)]);
+  const [vessels, setVessels] = useState<Vessel[]>(() => [...VESSELS, ...AUTO.map((a) => a.vessel)]);
   const epoch = useRef(Date.now());
   const linesRef = useRef(lines);
   linesRef.current = lines;
@@ -140,6 +167,7 @@ export function useDemoLive(): LiveData {
       const tSec = (Date.now() - epoch.current) / 1000;
       setLines((prev) =>
         prev.map((l) => {
+          if (l.sensorMode === "PENDING") return l; // 센서 없는 계류삭은 값이 없음
           let score: number;
           if (l.lineId === "L-103") {
             score = scriptedScore(tSec);
@@ -167,7 +195,7 @@ export function useDemoLive(): LiveData {
     () => ({
       lines,
       vessels,
-      bollards: BOLLARDS,
+      bollards: ALL_BOLLARDS,
       summary: null,
       loaded: true,
       error: null,

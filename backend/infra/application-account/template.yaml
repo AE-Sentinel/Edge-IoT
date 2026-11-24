@@ -436,6 +436,35 @@ Resources:
             Input: '{"sensorStatus":"TIMEOUT_SWEEP"}'
 
   # -------------------------------------------------------------------------
+  # Port-MIS mooring sync: every in-port North Port cargo ship becomes a vessel
+  # with a sensorless mooring set; Port-MIS departures release it (10 min).
+  # -------------------------------------------------------------------------
+  PortMooringSyncFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-port-mooring-sync"
+      CodeUri: ../../application-api/src
+      Handler: handlers.port_mooring_sync.handler
+      Timeout: 120  # Port-MIS paging (~40 s worst case) plus the first run's ~300 item writes
+      MemorySize: 256
+      Environment:
+        Variables:
+          DATA_GO_KR_KEY_PARAM: /ae-sentinel/data-go-kr-service-key
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: ae-sentinel/data-go-kr-service-key
+        - DynamoDBCrudPolicy: { TableName: !Ref LinesTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref VesselsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref BollardsTable }
+      Events:
+        Every10Minutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(10 minutes)
+            Description: Moor in-port Port-MIS cargo ships in the twin and release departed ones.
+            Enabled: true
+
+  # -------------------------------------------------------------------------
   # Conversational AI guidance (POST /v1/assistant/messages -> async invoke)
   # Claude Opus 5.5 on Bedrock; answers stream over the WebSocket API.
   # -------------------------------------------------------------------------
@@ -833,6 +862,8 @@ Outputs:
     Value: !Ref ResponseGuidanceFunction
   SensorPresenceFunctionName:
     Value: !Ref SensorPresenceFunction
+  PortMooringSyncFunctionName:
+    Value: !Ref PortMooringSyncFunction
   RestFunctionName:
     Value: !Ref RestFunction
   WebSocketFunctionName:

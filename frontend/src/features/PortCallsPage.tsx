@@ -5,8 +5,8 @@ import { Panel } from "../components/Panel";
 import { Skeleton } from "../components/Skeleton";
 import { PortCallModal, when } from "../components/PortCallModal";
 import { BERTH_LABEL, BERTH_TONE, usePortCalls } from "../lib/northPort";
-import { isRegistered } from "../lib/realVesselMooring";
-import type { LiveData, PortCallVessel } from "../lib/types";
+import { registeredVessel } from "../lib/realVesselMooring";
+import type { LiveData, PortCallVessel, Vessel } from "../lib/types";
 
 type Filter = "all" | "longStay" | "berth" | "wind";
 type Sort = "arrived" | "stay" | "gt";
@@ -21,6 +21,9 @@ const SORTS: [Sort, string][] = [
   ["stay", "계류 시간순"],
   ["gt", "총톤수순"],
 ];
+
+const mooringLabel = (reg: Vessel | undefined) =>
+  !reg ? "계류 대기(다음 동기화)" : reg.source === "PORT_MIS" ? "자동 계류 · 센서 없음" : "관리 선박";
 
 /** 입출항 탭: 북항 재항 화물선 전체(Port-MIS 입출항 신고)와 최근 24시간 입출항. 행을 누르면 선박 모달. */
 export function PortCallsPage() {
@@ -40,9 +43,14 @@ export function PortCallsPage() {
       (filter === "wind" && !!v.exposure?.high);
     const key = (v: PortCallVessel) =>
       sort === "stay" ? v.hoursInPort ?? 0 : sort === "gt" ? v.grossTonnage ?? 0 : Date.parse(v.arrivedAt ?? "") || 0;
-    // 관리 선박으로 이미 등록한 선박은 대시보드 선박 목록에서 관리하므로 제외
-    return (data?.inPort ?? []).filter((v) => !isRegistered(v, vessels) && keep(v)).sort((a, b) => key(b) - key(a));
-  }, [data, vessels, filter, sort]);
+    return (data?.inPort ?? []).filter(keep).sort((a, b) => key(b) - key(a));
+  }, [data, filter, sort]);
+  // 계류된(관리 선박으로 등록된) 선박은 대시보드에서 그 선박을 선택하고, 아니면 정보 모달
+  const openRow = (v: PortCallVessel) => {
+    const reg = registeredVessel(v, vessels);
+    if (reg) navigate(`/?vessel=${encodeURIComponent(reg.vesselId)}`);
+    else setOpen(v);
+  };
 
   return (
     <div className="page">
@@ -50,8 +58,8 @@ export function PortCallsPage() {
         <div>
           <h2>입출항</h2>
           <p>
-            해양수산부 Port-MIS 입출항 신고로 북항 화물 부두에 머무는 화물선을 표시합니다. 선박을 누르면 상세 정보와 접안 등록·계류삭 연결이
-            열립니다.
+            해양수산부 Port-MIS 입출항 신고로 북항 화물 부두에 머무는 화물선을 표시합니다. 재항 선박은 10분마다 센서 없는 계류삭으로 자동
+            계류되며, 선박을 누르면 대시보드에서 그 선박을 선택합니다.
           </p>
         </div>
       </div>
@@ -82,7 +90,7 @@ export function PortCallsPage() {
         }
         at={data?.fetchedAt}
         loading={!data && !error}
-        skeleton={<Skeleton variant="table" cols={8} count={6} />}
+        skeleton={<Skeleton variant="table" cols={9} count={6} />}
         error={!data ? error : null}
         empty={!!data && rows.length === 0 && "조건에 맞는 선박이 없습니다."}
       >
@@ -98,14 +106,15 @@ export function PortCallsPage() {
                 <th>입항</th>
                 <th className="num">계류</th>
                 <th>출항 예정</th>
+                <th>계류</th>
                 <th>상태</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((v) => (
-                <tr key={`${v.callSign}-${v.arrivedAt}`} onClick={() => setOpen(v)}>
+                <tr key={`${v.callSign}-${v.arrivedAt}`} onClick={() => openRow(v)}>
                   <td>
-                    <button className="pc-name" onClick={(e) => (e.stopPropagation(), setOpen(v))}>
+                    <button className="pc-name" onClick={(e) => (e.stopPropagation(), openRow(v))}>
                       {v.name}
                     </button>
                   </td>
@@ -117,6 +126,7 @@ export function PortCallsPage() {
                   <td className="num">{when(v.arrivedAt)}</td>
                   <td className="num">{v.hoursInPort != null ? `${Math.round(v.hoursInPort)}시간` : "—"}</td>
                   <td className="num">{when(v.departureEta)}</td>
+                  <td>{mooringLabel(registeredVessel(v, vessels))}</td>
                   <td className="pc-badges">
                     {v.longStay && <i className="badge badge--CAUTION">장기 계류</i>}
                     {warnWind && v.exposure?.high && <i className="badge badge--CAUTION">횡풍 {v.exposure.beamMs} m/s</i>}

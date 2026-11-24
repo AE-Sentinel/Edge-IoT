@@ -706,6 +706,7 @@ def depart_vessel(repo, vessel_id: str) -> dict:
         released.append(line.lineId)
 
     vessel.status = "DEPARTED"
+    vessel.portMisDepartedAt = None  # the operator handled the Port-MIS departure notice
     vessel.updatedAt = utcnow_iso()
     repo.put_vessel(vessel)
     return {"vessel": vessel.to_dict(), "releasedLineIds": released}

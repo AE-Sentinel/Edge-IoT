@@ -15,10 +15,11 @@ import { MarinePanel } from "../components/MarinePanel";
 import { PortCallsPanel } from "../components/PortCallsPanel";
 import { PortCallModal } from "../components/PortCallModal";
 import { Skel } from "../components/Skeleton";
+import { TerminalLabels } from "./overlays/TerminalLabels";
 import { berthCheck, terminalFor, useMarine, usePortCalls } from "../lib/northPort";
 import { ControlOverlay } from "./overlays/ControlOverlay";
 import { RealVesselCard } from "./overlays/RealVesselCard";
-import { bollardCandidates, isRegistered, registerAndMoor, type RegisterForm } from "../lib/realVesselMooring";
+import { bollardCandidates, isRegistered, registeredVessel, registerAndMoor, type RegisterForm } from "../lib/realVesselMooring";
 import { ReplayBar, replayLines, replayState } from "./overlays/ReplayBar";
 import { approachState, computeTwinLayout, BOLLARD_SPACING, BOLLARD_Z, QUAY_TOP, type ContextPlacement } from "./layout";
 
@@ -72,12 +73,12 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     [replayLog, replayIdx, portCalls.data],
   );
   const sceneLines = useMemo(() => (replay ? replayLines(lines, replay.risk) : lines), [replay, lines]);
-  // 관리 선박으로 등록(출항 전)된 실데이터 선박은 실데이터 목록·트윈에서 뺌(중복 표시 방지)
+  // 관리 선박으로 등록(자동 계류 포함, 출항 전)된 실데이터 선박은 트윈의 실데이터 선박에서 뺌(중복 표시 방지)
   const realOnly = useMemo(
     () => (portCalls.data?.inPort ?? []).filter((v) => !isRegistered(v, vessels)),
     [portCalls.data, vessels],
   );
-  const portCallsView = useMemo(() => portCalls.data && { ...portCalls.data, inPort: realOnly }, [portCalls.data, realOnly]);
+  const portCallsView = portCalls.data;
   const portVessels = replay ? replay.vessels : realOnly;
   const exitReplay = () =>
     setParams(
@@ -271,7 +272,12 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
     setSelectedBollardId(null);
     if (layout.contextShips.includes(c)) setFocus(quayView(c, ++focusSeq.current));
   };
-  const openRealFromList = (v: PortCallVessel) => openReal(placementOf(v));
+  // 이미 계류된(등록된) 선박은 그 선박을 선택하고, 아니면 정보 모달
+  const openRealFromList = (v: PortCallVessel) => {
+    const reg = registeredVessel(v, vessels);
+    if (reg) focusVessel(reg.vesselId);
+    else openReal(placementOf(v));
+  };
   const startRegister = (c: ContextPlacement) => {
     setPortModal(null);
     setRealSel(c);
@@ -281,9 +287,11 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
   // 입출항 탭에서 "접안 등록"을 누르면 /?register=<호출부호> 로 넘어와 등록 카드를 바로 엶(한 번 소비)
   const registerParam = params.get("register");
   useEffect(() => {
-    if (!registerParam || !portCallsView) return;
+    if (!registerParam || !portCallsView || !loaded) return;
     const v = portCallsView.inPort.find((p) => p.callSign === registerParam);
-    if (v) startRegister(placementOf(v));
+    const reg = v && registeredVessel(v, vessels);
+    if (reg) focusVessel(reg.vesselId);
+    else if (v) startRegister(placementOf(v));
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -292,7 +300,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
       },
       { replace: true },
     );
-  }, [registerParam, portCallsView]); // eslint-disable-line react-hooks/exhaustive-deps -- consume once
+  }, [registerParam, portCallsView, loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- consume once
   const closeReal = () => {
     setRealSel(null);
     setPicking(false);
@@ -374,6 +382,7 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
                   }}
                   onClearSelection={() => setSelectedVesselId(null)}
                 >
+                  <TerminalLabels sections={layout.sections} />
                   <ControlOverlay
                     layout={layout}
                     marine={marine.data}
@@ -448,6 +457,15 @@ export function DigitalTwin({ live, demo = false }: { live: LiveData; demo?: boo
             terminalFor(detailVessel.berthId, portCalls.data?.terminals ?? [])?.berthM,
           )}
           onClose={() => setDetailVesselId(null)}
+          onDepart={
+            demo
+              ? undefined
+              : async () => {
+                  await api.departVessel(detailVessel.vesselId);
+                  setDetailVesselId(null);
+                  reload();
+                }
+          }
           onOpenLine={(l) => {
             setDetailVesselId(null);
             openLine(l);

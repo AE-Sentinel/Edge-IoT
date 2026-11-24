@@ -1,3 +1,4 @@
+import { lineName } from "../lib/realVesselMooring";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Html, Line, OrbitControls, Stars } from "@react-three/drei";
@@ -532,17 +533,20 @@ export function ShipTag({
   sub,
   risk,
   selected,
+  sensorless = false,
 }: {
   y: number;
   name: string;
   sub: string;
   risk: RiskLevel;
   selected: boolean;
+  /** 센서 없는 선박(Port-MIS 자동 계류): 위험 단계 대신 회색 점. */
+  sensorless?: boolean;
 }) {
   return (
     <Html position={[0, y, 0]} center zIndexRange={[6, 0]} style={{ pointerEvents: "none" }}>
       <div className={`twin-tag ${risk === "DANGER" ? "twin-tag--danger" : ""} ${selected ? "twin-tag--sel" : ""}`}>
-        <i className={`twin-tag-dot twin-tag-dot--${risk}`} />
+        <i className={`twin-tag-dot twin-tag-dot--${sensorless ? "OFF" : risk}`} />
         <b>{name}</b>
         <span>{sub}</span>
       </div>
@@ -593,9 +597,10 @@ function BerthedShip({
         <ShipTag
           y={place.deckY * 2.4 + 8}
           name={place.vessel.name}
-          sub={STATUS_LABEL[place.vessel.status]}
+          sub={place.vessel.source === "PORT_MIS" ? "Port-MIS · 센서 없음" : STATUS_LABEL[place.vessel.status]}
           risk={risk}
           selected={selected}
+          sensorless={place.vessel.source === "PORT_MIS"}
         />
       </group>
       {selected && <SelectionRing radius={place.length * 0.62} />}
@@ -818,7 +823,8 @@ function MooringLine({
 
   const mid = useMemo(() => curve.getPoint(0.5), [curve]);
   const inflate = useRopeInflate(mid);
-  const showTag = hovered || emphasized || risk === "DANGER";
+  // 센서 없는 계류삭은 값이 없어 선택 선박이어도 가리킬 때만 표시(자동 계류 선박은 10개 안팎)
+  const showTag = hovered || (emphasized && monitoringActive) || risk === "DANGER";
 
   return (
     <group>
@@ -871,7 +877,7 @@ function MooringLine({
               className={`twin-tag-dot twin-tag-dot--${risk}`}
               style={!monitoringActive ? { background: OFFLINE_COLOR } : undefined}
             />
-            <b>{placement.lineId}</b>
+            <b>{lineName(placement.lineId)}</b>
             <span>
               {monitoringActive
                 ? `${bollardId} · ${status.riskScore.toFixed(2)} ${RISK_LABEL[risk]}`

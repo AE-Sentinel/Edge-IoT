@@ -201,6 +201,8 @@ export function VesselsManage() {
                       <strong>{v.name}</strong>
                       <div className="muted" style={{ fontSize: 14 }}>
                         {v.vesselId} · 계류삭 {vlines.length}
+                        {v.source === "PORT_MIS" && " · Port-MIS 자동 계류(센서 없음)"}
+                        {v.portMisDepartedAt && " · 출항 신고 확인, 출항 처리 필요"}
                       </div>
                     </div>
                   </div>

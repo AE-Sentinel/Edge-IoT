@@ -91,6 +91,7 @@ class BollardRecord:
     updatedAt: str
     label: Optional[str] = None
     twinSlot: Optional[int] = None  # bound digital-twin post number (1-based)
+    source: Optional[str] = None  # "PORT_MIS": created by the Port-MIS mooring sync
 
     def to_dict(self) -> dict:
         return _clean(asdict(self))
@@ -274,6 +275,10 @@ class VesselRecord:
     nationality: Optional[str] = None
     grossTonnage: Optional[float] = None
     portCallArrivedAt: Optional[str] = None
+    # "PORT_MIS": registered automatically by the Port-MIS mooring sync (sensorless lines).
+    source: Optional[str] = None
+    # Set by the sync when Port-MIS reports a departure but the vessel needs an operator departure.
+    portMisDepartedAt: Optional[str] = None
 
     def to_dict(self) -> dict:
         return _clean(asdict(self))

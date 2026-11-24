@@ -5,14 +5,23 @@ export const MAX_LINES_PER_BOLLARD = 2;
 
 const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().toUpperCase();
 
-/** 이미 관리 선박으로 등록(출항 전)된 실데이터 선박인지: 호출부호 우선, 없으면 선박명으로 판정. */
-export function isRegistered(port: PortCallVessel, vessels: Vessel[]): boolean {
-  return vessels.some(
+/** 실데이터 선박에 해당하는 관리 선박(출항 전): 호출부호 우선, 없으면 선박명으로 판정.
+ *  Port-MIS 자동 계류(source=PORT_MIS)로 등록된 선박도 포함. */
+export function registeredVessel(port: PortCallVessel, vessels: Vessel[]): Vessel | undefined {
+  return vessels.find(
     (v) =>
       v.status !== "DEPARTED" &&
       ((!!v.callSign && norm(v.callSign) === norm(port.callSign)) || norm(v.name) === norm(port.name)),
   );
 }
+
+/** 표시 이름: Port-MIS 자동 계류삭(pml-<호출부호>-NN)은 "계류삭 NN"(short면 "#NN"), 나머지는 lineId 그대로. */
+export function lineName(lineId: string, short = false): string {
+  const n = /^pml-[A-Z0-9]+-(\d+)$/.exec(lineId)?.[1];
+  return n ? (short ? `#${n}` : `계류삭 ${n}`) : lineId;
+}
+
+export const isRegistered = (port: PortCallVessel, vessels: Vessel[]) => !!registeredVessel(port, vessels);
 
 export interface BollardCandidate {
   bollardId: string;

@@ -105,6 +105,7 @@ flowchart LR
 | IngestFunction | `ae-sentinel-app-ingest` | Lambda | IoT 이벤트 검증 → 추론 오케스트레이션 → 스냅백 → 알림 → 실시간 푸시 | App |
 | PiezoIngestFunction | `ae-sentinel-app-ingest-piezo` | Lambda | 피에조(진동수 전용) 리딩 → AE 특징량 변환(T∝f²) → 동일 추론 파이프라인 | App |
 | SensorPresenceFunction | `ae-sentinel-app-sensor-presence` | Lambda | IoT 연결/해제·30초 heartbeat 반영 + 120초 timeout 오프라인 처리 | Edge↔App |
+| PortMooringSyncFunction | `ae-sentinel-app-port-mooring-sync` | Lambda | Port-MIS 재항 화물선 자동 계류(선박·볼라드·센서 미연결 계류삭 생성), 출항 신고 반영 | App |
 | RestFunction | `ae-sentinel-app-rest` | Lambda | REST `/v1` 전체 라우터 | App |
 | WebSocketFunction | `ae-sentinel-app-ws` | Lambda | WebSocket `$connect`/`$disconnect` 연결 관리, `whoami` 경로에 연결 ID 응답 | App |
 | AssistantFunction | `ae-sentinel-app-assistant` | Lambda | AI 대응 가이드 답변(Claude Opus 4.6 global, 읽기 전용 도구, WebSocket 스트리밍) | App |
@@ -123,6 +124,7 @@ flowchart LR
 | IngestFunctionIotFeature | `IngestFunctionIotFeature_*` | IoT TopicRule | `SELECT * FROM 'aesentinel/+/features'` → ingest 호출 | Edge↔App |
 | SensorPresenceFunctionIot* | `SensorPresenceFunctionIot*_*` | IoT TopicRule | lifecycle connected/disconnected + `aesentinel/+/heartbeat` → 상태 Lambda | Edge↔App |
 | SensorPresenceFunctionTimeoutSweep | EventBridge Rule | Schedule | 1분마다 heartbeat timeout 점검 | App |
+| PortMooringSyncFunctionEvery10Minutes | EventBridge Rule | Schedule | 10분마다 Port-MIS 재항 선박 자동 계류 | App |
 | *FunctionRole | `ae-sentinel-app-*Role-<rand>` | IAM Role | 각 Lambda 실행 역할(최소 권한) | App |
 | *Permission | `ae-sentinel-app-*Permission-<rand>` | Lambda Permission | IoT/API GW가 Lambda 호출 허용 | App |
 
