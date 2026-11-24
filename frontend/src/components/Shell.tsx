@@ -118,6 +118,8 @@ const activeVessels = (vessels: Vessel[]) =>
     .filter((v) => v.status !== "DEPARTED")
     .sort(
       (a, b) =>
+        // 센서 관제 선박 먼저, Port-MIS 자동 계류 선박은 뒤(사이드바·상단 선택 공통)
+        Number(a.source === "PORT_MIS") - Number(b.source === "PORT_MIS") ||
         (a.status === "BERTHED" ? 0 : 1) - (b.status === "BERTHED" ? 0 : 1) ||
         a.berthId.localeCompare(b.berthId) ||
         a.name.localeCompare(b.name),
@@ -135,6 +137,7 @@ export function BerthToggle({
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const [params] = useSearchParams();
   const byVessel = useLinesByVessel(lines);
   const list = activeVessels(vessels);
@@ -162,6 +165,11 @@ export function BerthToggle({
     };
   }, [open]);
 
+  // 열릴 때 한 번만 현재 선박을 보이는 위치로(실시간 갱신 중 스크롤을 되돌리지 않게)
+  useEffect(() => {
+    if (open) menu.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+
   return (
     <div className="bt" ref={box}>
       <button className="bt-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="true">
@@ -170,7 +178,12 @@ export function BerthToggle({
         <ChevronDown size={18} aria-hidden />
       </button>
       {open && (
-        <div className="bt-menu" role="menu" aria-label="선석 선택">
+        <div
+          className="bt-menu"
+          role="menu"
+          aria-label="선석 선택"
+          ref={menu}
+        >
           {list.length === 0 && <p className="bt-empty">접안·접근 중인 선박이 없습니다.</p>}
           {list.map((v) => {
             const vl = byVessel.get(v.vesselId) ?? [];
@@ -186,9 +199,9 @@ export function BerthToggle({
                 }}
               >
                 <span className="bt-name">
-                  {v.berthId || "선석 미지정"}
+                  <b>{v.name}</b>
                   <small>
-                    {v.name} · {STATUS_LABEL[v.status]}
+                    {v.berthId || "선석 미지정"} · {STATUS_LABEL[v.status]}
                   </small>
                 </span>
                 <RiskStatus risk={st.risk} active={st.active} />
