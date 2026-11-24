@@ -308,7 +308,12 @@ function Crane({ x }: { x: number }) {
 function Quay({ layout }: { layout: TwinLayout }) {
   const day = useContext(DayCtx);
   const night = 1 - day;
-  const { quayXMin, quayXMax, bollards } = layout;
+  const { quayXMin, quayXMax, bollards, fillerXs } = layout;
+  // 실제 볼라드 + 30 m 간격 고정 볼라드(안벽 전체가 끊기지 않게): 모델만 그리고 선택은 실제 볼라드만
+  const posts = useMemo(
+    () => [...bollards, ...fillerXs.map((x) => ({ id: `fill-${x}`, x, label: "", bollardId: null }))],
+    [bollards, fillerXs],
+  );
   const width = quayXMax - quayXMin + 160;
   const cx = (quayXMin + quayXMax) / 2;
 
@@ -334,7 +339,7 @@ function Quay({ layout }: { layout: TwinLayout }) {
         <meshStandardMaterial color={mixHex("#363d47", "#69737f", day)} roughness={0.95} />
       </mesh>
       <QuaySurface cx={cx} width={width} day={day} plainColor={mixHex("#363d47", "#69737f", day)} />
-      <QuayFixtures bollards={bollards} fenderXs={fenderXs} cx={cx} width={width} />
+      <QuayFixtures bollards={posts} fenderXs={fenderXs} cx={cx} width={width} />
       {/* container cranes + yard + light masts */}
       {cranes.map((x) => (
         <Crane key={x} x={x} />

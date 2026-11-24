@@ -27,10 +27,11 @@ export const TERMINAL_SECTIONS = [
 const DEFAULT_SECTION = "신선대";
 
 export function terminalKeyOf(berth?: string | null): string {
-  const b = berth ?? "";
-  if (b.includes("신감만")) return "신감만"; // before 감만: "신감만" contains "감만"
-  for (const k of ["신선대", "감만", "자성대", "양곡"]) if (b.includes(k)) return k;
-  return /우암|중앙부두|북항/.test(b) ? "기타" : DEFAULT_SECTION;
+  const name = berth ?? "";
+  // 괄호 앞 시설명 먼저: "감만부두 2선석(신선대감만터미널)"은 감만, "5부두 52선석(양곡부두)"은 전체에서 양곡
+  for (const part of [name.split("(")[0], name])
+    for (const k of ["신감만", "신선대", "감만", "자성대", "양곡"]) if (part.includes(k)) return k; // 신감만 before 감만
+  return /우암|중앙부두|북항/.test(name) ? "기타" : DEFAULT_SECTION;
 }
 
 export interface QuaySection {
@@ -95,6 +96,8 @@ export interface TwinLayout {
   contextHidden: number;
   /** 부두 구간(신선대·감만 등)별 안벽 범위. 구간 이름 표시용. */
   sections: QuaySection[];
+  /** 실제 볼라드가 없는 자리에 30 m 간격으로 그리는 고정 볼라드 x(기록 없음, 선택 불가). */
+  fillerXs: number[];
 }
 
 export interface ContextPlacement extends ShipDims {
@@ -189,140 +192,92 @@ export function computeTwinLayout(
     linesByVessel.set(l.vesselId, arr);
   }
 
-  // ── quay posts in slot order, one run per terminal section: real bollards
-  //    (``twinSlot`` pins a 1-based post number within its section, the rest fill
-  //    free slots in berth/quay-position order) or 16 placeholder posts. An
-  //    empty pinned slot keeps its gap. ──────────────────────────────────────
+  // ── ships first, one run per terminal section in berth-number order: 30 m of
+  //    quay between post spans, 240 m between sections. A ship's own bollards
+  //    spread over SHIP_SPAN × LOA around its hull, so every rope leads to its own
+  //    berth whatever the bollard records say. Bollards no berthed ship uses
+  //    follow 30 m apart at the end of their section (``twinSlot`` orders them);
+  //    with no real bollards at all, 16 placeholder posts do. ──────────────────
   type Post = { id: string; label: string; bollardId: string | null };
-  let slots: (Post | undefined)[] = [];
-  let slotSection: string[] = [];
-  const sortedBollards = [...realBollards].sort(
-    (a, b) =>
-      a.berthId.localeCompare(b.berthId, "ko", { numeric: true }) ||
-      a.positionM - b.positionM ||
-      a.bollardId.localeCompare(b.bollardId),
-  );
-  const slotsFor = (group: Bollard[]): (Post | undefined)[] => {
-    const pinned = new Map<number, Bollard>(); // slot index (0-based) → bollard
-    const rest: Bollard[] = [];
-    for (const b of group) {
-      const slot = b.twinSlot != null && b.twinSlot >= 1 ? b.twinSlot - 1 : null;
-      if (slot != null && !pinned.has(slot)) pinned.set(slot, b);
-      else rest.push(b);
-    }
-    const totalSlots = Math.max(group.length, ...[...pinned.keys()].map((s) => s + 1));
-    const slotted: (Bollard | undefined)[] = Array.from({ length: totalSlots });
-    for (const [slot, b] of pinned) slotted[slot] = b;
-    let cursor = 0;
-    for (const b of rest) {
-      while (slotted[cursor] !== undefined) cursor++;
-      slotted[cursor] = b;
-    }
-    return slotted.map((b) => (b ? { id: b.bollardId, label: b.label || b.bollardId, bollardId: b.bollardId } : undefined));
-  };
-  if (sortedBollards.length > 0) {
-    for (const sec of TERMINAL_SECTIONS) {
-      const group = sortedBollards.filter((b) => terminalKeyOf(b.berthId) === sec.key);
-      if (!group.length) continue;
-      const run = slotsFor(group);
-      slots.push(...run);
-      slotSection.push(...run.map(() => sec.key));
-    }
-  } else {
-    slots = Array.from({ length: 16 }, (_, i) => {
-      const id = `B-${String(i + 1).padStart(2, "0")}`;
-      return { id, label: id, bollardId: null };
-    });
-    slotSection = slots.map(() => DEFAULT_SECTION);
-  }
-
-  // ── post spacing follows the ships: each berthed ship's posts spread evenly
-  //    over SHIP_SPAN × its LOA, free posts sit BOLLARD_SPACING apart ─────────
-  const ownerOf = new Map<string, string>(); // bollardId → berthed vessel using it
+  const byBerth = (a: string, b: string) => a.localeCompare(b, "ko", { numeric: true });
+  const quayOrder = (a: Bollard, b: Bollard) =>
+    byBerth(a.berthId, b.berthId) || a.positionM - b.positionM || a.bollardId.localeCompare(b.bollardId);
+  const bollardById = new Map(realBollards.map((b) => [b.bollardId, b]));
+  const ownerOf = new Map<string, string>(); // bollardId → first berthed vessel using it
   for (const v of berthed)
     for (const l of linesByVessel.get(v.vesselId) ?? [])
-      if (l.bollardId && !ownerOf.has(l.bollardId)) ownerOf.set(l.bollardId, v.vesselId);
-  const ownerAt = (i: number) => (slots[i]?.bollardId ? ownerOf.get(slots[i]!.bollardId!) : undefined);
-  const range = new Map<string, [number, number]>(); // vesselId → first/last slot
-  slots.forEach((_, i) => {
-    const o = ownerAt(i);
-    if (o) range.set(o, [range.get(o)?.[0] ?? i, i]);
-  });
-  const dimsOf = new Map(berthed.map((v) => [v.vesselId, shipDims(v)]));
-  const postX: number[] = new Array(slots.length).fill(0);
-  const spanCentre = new Map<string, number>(); // vesselId → hull centre from its post span
+      if (l.bollardId && bollardById.has(l.bollardId) && !ownerOf.has(l.bollardId)) ownerOf.set(l.bollardId, v.vesselId);
+  const ownPosts = new Map<string, Bollard[]>(); // vesselId → its bollards in quay order
+  for (const [bid, vid] of ownerOf) ownPosts.set(vid, [...(ownPosts.get(vid) ?? []), bollardById.get(bid)!]);
+  for (const list of ownPosts.values()) list.sort(quayOrder);
+  const asPost = (b: Bollard): Post => ({ id: b.bollardId, label: b.label || b.bollardId, bollardId: b.bollardId });
+  const free: { post: Post; section: string }[] = realBollards.length
+    ? realBollards
+        .filter((b) => !ownerOf.has(b.bollardId))
+        .sort((a, b) => (a.twinSlot ?? Infinity) - (b.twinSlot ?? Infinity) || quayOrder(a, b))
+        .map((b) => ({ post: asPost(b), section: terminalKeyOf(b.berthId) }))
+    : Array.from({ length: 16 }, (_, i) => {
+        const id = `B-${String(i + 1).padStart(2, "0")}`;
+        return { post: { id, label: id, bollardId: null }, section: DEFAULT_SECTION };
+      });
+
+  const bollards: BollardSpot[] = [];
+  const ships: ShipPlacement[] = [];
   let cursor = 0;
   let started = false;
-  let prevSection: string | null = null;
   const next = (gap: number) => {
     const at = started ? cursor + gap : cursor;
     started = true;
     return at;
   };
-  // a new terminal section starts after open quay instead of the usual post/ship gap
-  const gapAt = (i: number, gap: number) => (prevSection !== null && slotSection[i] !== prevSection ? SECTION_GAP : gap);
-  for (let i = 0; i < slots.length; ) {
-    const o = ownerAt(i);
-    const r = o ? range.get(o) : undefined;
-    if (o && r && r[0] === i && !spanCentre.has(o)) {
-      const w = SHIP_SPAN * dimsOf.get(o)!.length;
-      const start = next(gapAt(i, SHIP_GAP));
-      prevSection = slotSection[r[1]];
-      const k = r[1] - r[0] + 1; // a post of another ship inside this range stays under this hull
-      for (let j = r[0]; j <= r[1]; j++) postX[j] = k === 1 ? start + w / 2 : start + (w * (j - r[0])) / (k - 1);
-      spanCentre.set(o, start + w / 2);
+  for (const sec of TERMINAL_SECTIONS) {
+    const secShips = berthed
+      .filter((v) => terminalKeyOf(v.berthId) === sec.key)
+      .sort((a, b) => byBerth(a.berthId, b.berthId) || a.name.localeCompare(b.name) || a.vesselId.localeCompare(b.vesselId));
+    const secFree = free.filter((f) => f.section === sec.key);
+    if (!secShips.length && !secFree.length) continue;
+    let gap = SECTION_GAP;
+    for (const v of secShips) {
+      const d = shipDims(v);
+      const w = SHIP_SPAN * d.length;
+      const start = next(gap);
+      gap = SHIP_GAP;
+      const posts = ownPosts.get(v.vesselId) ?? [];
+      posts.forEach((b, j) =>
+        bollards.push({ ...asPost(b), section: sec.key, x: posts.length === 1 ? start + w / 2 : start + (w * j) / (posts.length - 1) }),
+      );
+      ships.push({ vessel: v, ...d, x: start + w / 2, z: FENDER_GAP + d.beam / 2 });
       cursor = start + w;
-      i = r[1] + 1;
-    } else {
-      postX[i] = next(gapAt(i, BOLLARD_SPACING));
-      prevSection = slotSection[i];
-      cursor = postX[i];
-      i++;
+    }
+    for (const f of secFree) {
+      const x = next(gap);
+      gap = BOLLARD_SPACING;
+      bollards.push({ ...f.post, section: sec.key, x });
+      cursor = x;
     }
   }
-  const bollards: BollardSpot[] = slots.flatMap((p, i) => (p ? [{ ...p, x: postX[i], section: slotSection[i] }] : []));
   const postByBollardId = new Map<string, BollardSpot>();
   for (const p of bollards) if (p.bollardId) postByBollardId.set(p.bollardId, p);
 
-  // ── berthed ships: centred on their post span; interleaved ships fall back to
-  //    their posts' mean, ships without posts continue down the quay ─────────
-  const ships: ShipPlacement[] = [];
-  for (const v of berthed) {
-    const d = dimsOf.get(v.vesselId)!;
-    const xs = (linesByVessel.get(v.vesselId) ?? [])
-      .map((l) => (l.bollardId ? postByBollardId.get(l.bollardId)?.x : undefined))
-      .filter((x): x is number => x != null);
-    let x = spanCentre.get(v.vesselId) ?? (xs.length ? xs.reduce((s, a) => s + a, 0) / xs.length : undefined);
-    if (x == null) {
-      x = next(SHIP_GAP) + d.length / 2;
-      cursor = x + d.length / 2;
-    }
-    ships.push({ vessel: v, ...d, x, z: FENDER_GAP + d.beam / 2 });
-  }
-
-  // ── recentre on x = 0 so the default camera frames the sensor fleet (else the
-  //    default section, else the whole quay); other sections extend sideways ──
+  // ── recentre on x = 0 so the default camera frames the monitored fleet: ships
+  //    with a bound sensor (else the non-Port-MIS fleet), within the section that
+  //    holds most of them; else the default section, else everything ──────────
   const hullExt = (ss: ShipPlacement[]) => ss.flatMap((s) => [s.x - s.length / 2, s.x + s.length / 2]);
-  const fleet = ships.filter((s) => s.vessel.source !== "PORT_MIS");
+  const sensored = ships.filter((s) => (linesByVessel.get(s.vessel.vesselId) ?? []).some((l) => l.sensorMode !== "PENDING"));
+  const pool = sensored.length ? sensored : ships.filter((s) => s.vessel.source !== "PORT_MIS");
+  const count = (key: string) => pool.filter((s) => terminalKeyOf(s.vessel.berthId) === key).length;
+  const best = TERMINAL_SECTIONS.reduce((a, b) => (count(b.key) > count(a.key) ? b : a)).key;
+  const focus = pool.filter((s) => terminalKeyOf(s.vessel.berthId) === best);
   const home = ships.filter((s) => terminalKeyOf(s.vessel.berthId) === DEFAULT_SECTION);
-  const ext = fleet.length
-    ? hullExt(fleet)
+  const ext = focus.length
+    ? hullExt(focus)
     : home.length
       ? hullExt(home)
       : [...bollards.map((b) => b.x), ...hullExt(ships)];
   const mid = ext.length ? (Math.min(...ext) + Math.max(...ext)) / 2 : 0;
   for (const b of bollards) b.x -= mid;
   for (const s of ships) s.x -= mid;
-
-  // ── safety net: hulls of interleaved ships may still meet; push apart ─────
-  const HULL_GAP = 26; // clear water between neighbouring hulls (m)
-  if (ships.length > 1) {
-    ships.sort((a, b) => a.x - b.x);
-    for (let i = 1; i < ships.length; i++) {
-      const minGap = ships[i - 1].length / 2 + ships[i].length / 2 + HULL_GAP;
-      if (ships[i].x - ships[i - 1].x < minGap) ships[i].x = ships[i - 1].x + minGap;
-    }
-  }
+  const HULL_GAP = 26; // clear water kept around Port-MIS context hulls (m)
 
   // ── mooring ropes: fan along the hull to each line's bollard post ───────
   // HUD/scene labels prefer the post label (B-01) over the raw bollard id.
@@ -340,9 +295,12 @@ export function computeTwinLayout(
       (a, b) => postX(a) - postX(b) || a.lineId.localeCompare(b.lineId),
     );
     const n = vlines.length;
+    const reach = ship.length / 2 + SHIP_SPAN * ship.length * 0.05 + SHIP_GAP + BOLLARD_SPACING;
     vlines.forEach((line, i) => {
       const post = line.bollardId ? postByBollardId.get(line.bollardId) : undefined;
       if (!post) return; // line's bollard not on the quay → no rope drawn
+      // a bollard another, distant ship holds (inconsistent records) would draw a km-long rope: skip it
+      if (Math.abs(post.x - ship.x) > reach) return;
       const f = n === 1 ? 0.5 : i / (n - 1); // fan fraction stern→bow
       const fx = ship.x + (f - 0.5) * ship.length * 0.92;
       moorings.push({
@@ -382,6 +340,13 @@ export function computeTwinLayout(
   const quayXMin = Math.floor((Math.min(...spanX) - QUAY_MARGIN) / BOLLARD_SPACING) * BOLLARD_SPACING;
   const quayXMax = Math.ceil((Math.max(...spanX) + QUAY_MARGIN) / BOLLARD_SPACING) * BOLLARD_SPACING;
 
+  // ── fixed bollards along the whole quay every 30 m (drawn only, no records),
+  //    skipped next to a real post so the row reads continuous ────────────────
+  const realXs = bollards.map((b) => b.x);
+  const fillerXs: number[] = [];
+  for (let x = quayXMin; x <= quayXMax; x += BOLLARD_SPACING)
+    if (!realXs.some((r) => Math.abs(r - x) < BOLLARD_SPACING / 2)) fillerXs.push(x);
+
   // ── approach routes for inbound vessels ─────────────────────────────────
   const approaches: ApproachPlan[] = approaching.map((v, i) => {
     const d = shipDims(v);
@@ -408,7 +373,7 @@ export function computeTwinLayout(
 
   return {
     quayXMin, quayXMax, bollards, ships, moorings, approaches, bollardByLine,
-    contextShips, contextHidden: portVessels.length - contextShips.length, sections,
+    contextShips, contextHidden: portVessels.length - contextShips.length, sections, fillerXs,
   };
 }
 
