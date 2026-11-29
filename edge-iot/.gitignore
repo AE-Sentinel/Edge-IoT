@@ -1,1 +1,4 @@
 .DS_Store
+# AWS IoT device certificate and private key: never commit
+certs/
+*.pem.key
