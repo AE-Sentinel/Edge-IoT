@@ -2,3 +2,11 @@
 # AWS IoT device certificate and private key: never commit
 certs/
 *.pem.key
+
+# Local dependencies, state, and measurements
+libs/
+logs/
+thresholds.json
+thresholds_status.json
+*.pem
+*.key

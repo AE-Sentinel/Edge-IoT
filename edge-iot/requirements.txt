@@ -1,0 +1,2 @@
+pyserial==3.5
+awsiotsdk==1.31.0
