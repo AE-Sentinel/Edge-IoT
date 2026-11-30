@@ -19,8 +19,8 @@ IoT 발행 형식은 [IoT → Lambda 전달 규격](../docs/docs/contracts/iot-t
 
 - `publish_tension.py`는 Arduino 로드셀 2채널 AE2 프레임을 HC-06 또는 USB로 받아 `aesentinel/{clientId}/tension`으로 발행한다.
 - 아두이노 1대가 센서 2개를 보내므로 실행 인자 `--s1-line`, `--s2-line`으로 계류삭 ID를 지정한다. 위 `lineId` 금지 계약의 예외다.
-- 값은 ADC count 변화량이며 Hz, N으로 변환하지 않는다. 실행 방법과 화면 표시 규칙은 [장력센서 2채널 실시간 연동 가이드](../docs/docs/operations/tension-sensor-live-guide.md)를 따른다.
-- 테스트: `python3 -m unittest discover -s edge-iot/tests`
+- 값은 ADC count 변화량이며 Hz, N으로 변환하지 않는다. 실행 방법과 화면 표시 규칙은 [장력센서 2채널 실시간 연동 가이드](https://github.com/AWS-PBL-6/docs/blob/main/docs/operations/tension-sensor-live-guide.md)를 따른다.
+- 테스트: 이 저장소 루트에서 `python3 -m unittest discover -s tests`
 
 ## 디렉토리
 
