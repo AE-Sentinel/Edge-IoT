@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "revision": "example-defaults",
+  "values": [
+    {
+      "on": 5000,
+      "off": 1000
+    },
+    {
+      "on": 5000,
+      "off": 1000
+    }
+  ]
+}

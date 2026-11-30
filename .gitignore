@@ -32,3 +32,11 @@ certs/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Local dependencies, state, and measurements (live thresholds gateway)
+libs/
+logs/
+thresholds.json
+thresholds_status.json
+*.pem
+*.key
